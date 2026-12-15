@@ -10,14 +10,17 @@ import crypto from "node:crypto";
 import express from "express";
 import { z } from "zod";
 import type { SnowgateDeps } from "../snowgate/deps.ts";
-import { approve, callTool, listDeclarations } from "./tools.ts";
+import { OnceByTurn } from "./onceByTurn.ts";
+import { approve, callTool, listDeclarations, type CallOutcome } from "./tools.ts";
 
 const MAX_BODY = "20mb";
 const BEARER = /^Bearer (\S+)$/;
 const EXTENSION_ORIGIN = /^chrome-extension:\/\/[a-z]+$/;
 
-const CallBody = z.object({ name: z.string().min(1), args: z.record(z.string(), z.unknown()) });
-const ApproveBody = z.object({ command: z.string().min(1) });
+// turnId is AI Studio's id for the call's chat turn, such as turn-14DC916F-….
+const TurnId = z.string().min(1).max(100);
+const CallBody = z.object({ turnId: TurnId, name: z.string().min(1), args: z.record(z.string(), z.unknown()) });
+const ApproveBody = z.object({ turnId: TurnId, command: z.string().min(1) });
 
 function sameKey(given: string, key: string): boolean {
   const a = Buffer.from(given);
@@ -27,6 +30,8 @@ function sameKey(given: string, key: string): boolean {
 
 export function createAiStudioApp(opts: { deps: SnowgateDeps; key: string; port: number; log: (line: string) => void }): express.Express {
   const { deps, key } = opts;
+  const calls = new OnceByTurn<CallOutcome>();
+  const approvals = new OnceByTurn<CallOutcome>();
   const app = express();
   app.disable("x-powered-by");
   const host = `127.0.0.1:${opts.port}`;
@@ -66,7 +71,8 @@ export function createAiStudioApp(opts: { deps: SnowgateDeps; key: string; port:
       return;
     }
     try {
-      res.json(await callTool(deps, body.data.name, body.data.args));
+      const { turnId, name, args } = body.data;
+      res.json(await calls.run(turnId, () => callTool(deps, name, args)));
     } catch (err) {
       next(err);
     }
@@ -79,7 +85,8 @@ export function createAiStudioApp(opts: { deps: SnowgateDeps; key: string; port:
       return;
     }
     try {
-      res.json({ kind: "answer", response: await approve(deps, body.data.command) });
+      const { turnId, command } = body.data;
+      res.json(await approvals.run(turnId, async () => ({ kind: "answer", response: await approve(deps, command) })));
     } catch (err) {
       next(err);
     }

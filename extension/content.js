@@ -7,6 +7,11 @@
 // The hooks below were read from AI Studio's page on 2026-12-15: component
 // names and ARIA labels, not generated class names. Each call is one chat
 // turn, and its turn-<uuid> id lasts through Send and scrolling.
+//
+// A box runs by itself only after the person pressed Run in this tab, so a
+// reloaded tab or an old prompt from History never runs a tool unasked: those
+// boxes get a "Run … with Snowgate" button. Calls to functions that are not
+// Snowgate's are left alone.
 
 const TURN = "ms-chat-turn";
 const CALL_BOX = "ms-function-call-chunk";
@@ -15,6 +20,9 @@ const CALL_ARGS = "pre code";
 const RESPONSE_FIELD = 'input[aria-label="Enter a function response"]';
 const SEND = 'button[type="submit"]';
 const PANEL = "snowgate-panel";
+const PROMPT_FIELD = 'textarea[aria-label="Enter a prompt"]';
+const RUN_BUTTON = "ms-run-button button";
+const ON_CLASS = "snowgate-on";
 const LOOP_MS = 700;
 const SEND_WAIT_MS = 5000;
 
@@ -25,13 +33,17 @@ const SEND_WAIT_MS = 5000;
 /** @type {Map<string, Call>} */
 const calls = new Map();
 let answering = false;
-/** @type {Set<string>} */
-let openAtStart = new Set();
+// True after the person pressed Run in this prompt; see the header.
+let armed = false;
+let promptPath = location.pathname;
+/** @type {Set<string> | null} Snowgate's function names; null until Snowgate answers */
+let toolNames = null;
 
 // Answered boxes keep their filled field, which can hold thousands of
 // characters; only the header with the function name stays visible, and the
 // turn's edit and rerun strip goes too, so answered calls read as a short list.
-const ANSWERED_CALL = `${TURN}:has(${CALL_BOX}):not(:has(${CALL_BOX} ${SEND}))`;
+// Only while answering is on, so with Snowgate stopped the page looks as AI Studio made it.
+const ANSWERED_CALL = `html.${ON_CLASS} ${TURN}:has(${CALL_BOX}):not(:has(${CALL_BOX} ${SEND}))`;
 const style = document.createElement("style");
 style.textContent = `
 ${ANSWERED_CALL} ${CALL_BOX} .mat-expansion-panel-content-wrapper { display: none !important; }
@@ -53,6 +65,23 @@ async function ask(msg) {
   const reply = await chrome.runtime.sendMessage(msg);
   if (!reply?.ok) throw new Error(reply?.error ?? "The Snowgate extension did not answer.");
   return reply.value;
+}
+
+// Chrome stops the extension's service worker when one request takes over
+// 30 s, as a long command can, and the reply is lost. Asking again is safe:
+// Snowgate keeps each turn's result and does not run the tool twice.
+const WORKER_STOPPED = /message (port|channel) closed|did not answer/i;
+const ASK_ATTEMPTS = 4;
+
+/** @param {any} msg */
+async function askAgainIfStopped(msg) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await ask(msg);
+    } catch (err) {
+      if (attempt >= ASK_ATTEMPTS || !(err instanceof Error) || !WORKER_STOPPED.test(err.message)) throw err;
+    }
+  }
 }
 
 const wait = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms));
@@ -156,7 +185,7 @@ async function run(id) {
     return;
   }
   try {
-    settle(id, await ask({ type: "call", turnId: id, name: call.name, args: call.args }));
+    settle(id, await askAgainIfStopped({ type: "call", turnId: id, name: call.name, args: call.args }));
   } catch (err) {
     move(id, "failed", { error: err instanceof Error ? err.message : String(err) });
   }
@@ -216,14 +245,13 @@ function render(id) {
       button("Allow", async () => {
         move(id, "allow");
         try {
-          settle(id, await ask({ type: "approve", turnId: id, command }));
+          settle(id, await askAgainIfStopped({ type: "approve", turnId: id, command }));
         } catch (err) {
           move(id, "failed", { error: err instanceof Error ? err.message : String(err) });
         }
       }, true),
-      button("Deny", async () => {
+      button("Deny", () => {
         move(id, "deny", { response: JSON.stringify(SnowgateCalls.deniedResponse(command)) });
-        await ask({ type: "deny", turnId: id, command });
         void deliver(id);
       }),
     );
@@ -232,6 +260,11 @@ function render(id) {
 }
 
 async function loop() {
+  if (location.pathname !== promptPath) {
+    // A new chat gets its own address after the first Run; any other change is another prompt.
+    if (!promptPath.endsWith("/new_chat")) armed = false;
+    promptPath = location.pathname;
+  }
   for (const open of openCalls()) {
     const known = calls.get(open.id);
     if (known) {
@@ -241,15 +274,34 @@ async function loop() {
       continue;
     }
     if (!answering) continue;
+    if (toolNames && !toolNames.has(open.name)) continue;
     const parsed = SnowgateCalls.parseArgs(open.argsText);
     const call = { name: open.name, args: parsed.ok ? parsed.args : {}, ...(parsed.ok ? {} : { parseError: parsed.error }) };
-    if (openAtStart.has(open.id)) {
-      calls.set(open.id, { ...call, state: SnowgateCalls.next(undefined, "seen_existing") });
-      render(open.id);
-    } else {
+    if (armed && toolNames) {
       calls.set(open.id, { ...call, state: SnowgateCalls.next(undefined, "seen_new") });
       void run(open.id);
+    } else {
+      calls.set(open.id, { ...call, state: SnowgateCalls.next(undefined, "seen_existing") });
+      render(open.id);
     }
+  }
+}
+
+// Only the person's own Run arms this tab: a trusted click on Run, or
+// Cmd+Enter or Ctrl+Enter in the prompt field. Rerun on an old turn does not.
+document.addEventListener("click", (e) => {
+  if (e.isTrusted && e.target instanceof Element && e.target.closest(RUN_BUTTON)) armed = true;
+}, true);
+document.addEventListener("keydown", (e) => {
+  if (e.isTrusted && e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.target instanceof Element && e.target.matches(PROMPT_FIELD)) armed = true;
+}, true);
+
+async function refreshToolNames() {
+  try {
+    toolNames = new Set((await ask({ type: "declarations" })).map((/** @type {{ name: string }} */ d) => d.name));
+  } catch {
+    // Snowgate is not running yet: boxes wait for a click, which shows why.
+    toolNames = null;
   }
 }
 
@@ -274,6 +326,7 @@ async function waitFor(find, missing) {
 // declarations editor, as a person would in the Run settings panel.
 async function loadTools() {
   const declarations = await ask({ type: "declarations" });
+  toolNames = new Set(declarations.map((/** @type {{ name: string }} */ d) => d.name));
   const text = JSON.stringify(declarations, null, 2);
   const toggle = await waitFor(() => document.querySelector('button[role="switch"][aria-label="Function calling"]'), "Open the Run settings panel in AI Studio, then try again.");
   if (toggle.getAttribute("aria-checked") !== "true") /** @type {HTMLElement} */ (toggle).click();
@@ -307,10 +360,9 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
 
 /** @param {boolean} on */
 function setAnswering(on) {
-  // Boxes already open when answering starts wait for a click: the person
-  // may not have meant them for Snowgate.
-  if (on && !answering) openAtStart = new Set(openCalls().map((c) => c.id));
   answering = on;
+  document.documentElement.classList.toggle(ON_CLASS, on);
+  if (on) void refreshToolNames();
 }
 
 chrome.storage.local.get("snowgateOn").then(({ snowgateOn }) => setAnswering(snowgateOn === true));

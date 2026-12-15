@@ -85,32 +85,35 @@ test("declarations are Snowgate's tools in AI Studio's form, without the approva
 });
 
 test("a call answers with the tool's output, and a tool error as error", async () => {
-  const ok = await request("POST", "/aistudio/call", { body: { name: "read_file", args: { path: "a.txt" } } });
+  const ok = await request("POST", "/aistudio/call", { body: { turnId: "turn-1", name: "read_file", args: { path: "a.txt" } } });
   assert.equal(ok.body.kind, "answer");
   assert.match((ok.body.response as { output: string }).output, /hello/);
-  const missing = await request("POST", "/aistudio/call", { body: { name: "read_file", args: { path: "nope.txt" } } });
+  const missing = await request("POST", "/aistudio/call", { body: { turnId: "turn-2", name: "read_file", args: { path: "nope.txt" } } });
   assert.ok("error" in (missing.body.response as object));
-  assert.equal((await request("POST", "/aistudio/call", { body: { name: "read_file" } })).status, 400);
+  assert.equal((await request("POST", "/aistudio/call", { body: { turnId: "turn-3", name: "read_file" } })).status, 400);
 });
 
 test("a command that needs approval waits, and runs once after approve", async () => {
-  const asked = await request("POST", "/aistudio/call", { body: { name: "run_command", args: { command: "ls .." } } });
+  const asked = await request("POST", "/aistudio/call", { body: { turnId: "turn-4", name: "run_command", args: { command: "ls .." } } });
   assert.equal(asked.body.kind, "needs_approval");
   assert.equal(asked.body.command, "ls ..");
   // The guard's own words, to follow "It needs your OK because it …".
   assert.match(String(asked.body.reason), /^uses a path outside the shared folder/);
 
-  const ran = await request("POST", "/aistudio/approve", { body: { command: "ls .." } });
+  const ran = await request("POST", "/aistudio/approve", { body: { turnId: "turn-4", command: "ls .." } });
   assert.equal(ran.body.kind, "answer");
   assert.match((ran.body.response as { output: string }).output, /^exit 0/);
 
-  // Approved once: the same approval does not run it again.
-  const again = await request("POST", "/aistudio/approve", { body: { command: "ls .." } });
-  assert.match((again.body.response as { error: string }).error, /not waiting for approval/);
+  // The same turn asked again gets the same result, without a second run.
+  const repeat = await request("POST", "/aistudio/approve", { body: { turnId: "turn-4", command: "ls .." } });
+  assert.deepEqual(repeat.body, ran.body);
+  // Another turn with the same command is not approved by that click.
+  const other = await request("POST", "/aistudio/approve", { body: { turnId: "turn-5", command: "ls .." } });
+  assert.match((other.body.response as { error: string }).error, /not waiting for approval/);
 });
 
 test("the approval tool cannot be called as an ordinary tool", async () => {
-  const r = await request("POST", "/aistudio/call", { body: { name: "approve_command_abc123", args: { command: "ls .." } } });
+  const r = await request("POST", "/aistudio/call", { body: { turnId: "turn-6", name: "approve_command_abc123", args: { command: "ls .." } } });
   assert.match((r.body.response as { error: string }).error, /not available in AI Studio/);
 });
 
@@ -121,4 +124,13 @@ test("the key is made once and kept", () => {
   assert.match(first, /^[A-Za-z0-9_-]{32}$/);
   fs.writeFileSync(file, "short");
   assert.throws(() => loadOrCreateKey(file), /does not hold a Snowgate key/);
+});
+
+test("a call asked twice for the same turn runs once, also while the first is still running", async () => {
+  const body = { turnId: "turn-7", name: "run_command", args: { command: "sleep 0.3; echo run >> runs.txt" } };
+  const [first, second] = await Promise.all([request("POST", "/aistudio/call", { body }), request("POST", "/aistudio/call", { body })]);
+  const third = await request("POST", "/aistudio/call", { body });
+  assert.deepEqual(second.body, first.body);
+  assert.deepEqual(third.body, first.body);
+  assert.equal(fs.readFileSync(path.join(folder, "runs.txt"), "utf8"), "run\n");
 });

@@ -4,8 +4,8 @@
 // script, so it puts its functions on globalThis instead of exporting them.
 //
 // State machine for one call (one AI Studio turn, keyed by its turn-<uuid> id):
-//   (new)            → running           seen_new       the box appeared after Start
-//   (new)            → waiting_click     seen_existing  the box was already open at Start
+//   (new)            → running           seen_new       the box appeared after the person pressed Run in this tab
+//   (new)            → waiting_click     seen_existing  any other box: a reloaded tab, an old prompt, or Snowgate not reachable
 //   waiting_click    → running           click_run      the person clicked "Run with Snowgate"
 //   running          → answered          got_answer     Snowgate answered; the extension pastes it and clicks Send
 //   running          → waiting_approval  got_approval   the command needs the person's OK
