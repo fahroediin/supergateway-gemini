@@ -13,7 +13,7 @@ import { buildServer } from "../snowgate/server.ts";
 import { VERSION } from "../snowgate/version.ts";
 
 const APPROVAL_TOOL = /^approve_command_/;
-const NEEDS_APPROVAL = /^NEEDS APPROVAL: ([^\n]*)/;
+const NEEDS_APPROVAL = /^NEEDS APPROVAL: /;
 // Tools whose result can ask for approval; their command is in args.command.
 const ASKS_APPROVAL = new Set(["run_command", "start_process"]);
 
@@ -67,9 +67,12 @@ export async function callTool(deps: SnowgateDeps, name: string, args: Record<st
   return withClient(deps, async (client) => {
     const result = (await client.callTool({ name, arguments: args })) as ToolResult;
     const response = toResponse(result);
-    const asked = "error" in response && ASKS_APPROVAL.has(name) ? NEEDS_APPROVAL.exec(response.error) : null;
-    if (asked && typeof args.command === "string") return { kind: "needs_approval", command: args.command, reason: asked[1] ?? "" };
-    return { kind: "answer", response };
+    const asked = "error" in response && ASKS_APPROVAL.has(name) && NEEDS_APPROVAL.test(response.error) && typeof args.command === "string";
+    if (!asked) return { kind: "answer", response };
+    const command = args.command as string;
+    const reason = deps.approvals.reasonFor(command);
+    if (reason === undefined) throw new Error(`Snowgate asked for approval of a command it does not hold: ${command}`);
+    return { kind: "needs_approval", command, reason };
   });
 }
 

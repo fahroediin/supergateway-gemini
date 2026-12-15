@@ -1,0 +1,321 @@
+// @ts-check
+// Runs in AI Studio. When Gemini calls a function, AI Studio shows a box with
+// the name, the arguments, an "Enter a function response" field and Send.
+// This script answers those boxes with Snowgate's tools, asks the person
+// before a command that needs approval, and hides answered boxes.
+//
+// The hooks below were read from AI Studio's page on 2026-12-15: component
+// names and ARIA labels, not generated class names. Each call is one chat
+// turn, and its turn-<uuid> id lasts through Send and scrolling.
+
+const TURN = "ms-chat-turn";
+const CALL_BOX = "ms-function-call-chunk";
+const CALL_NAME = ".title-text";
+const CALL_ARGS = "pre code";
+const RESPONSE_FIELD = 'input[aria-label="Enter a function response"]';
+const SEND = 'button[type="submit"]';
+const PANEL = "snowgate-panel";
+const LOOP_MS = 700;
+const SEND_WAIT_MS = 5000;
+
+/** @typedef {import("./types").CallState} CallState */
+/** @typedef {import("./types").Outcome} Outcome */
+/** @typedef {{ state: CallState, name: string, args: Record<string, unknown>, parseError?: string, command?: string, reason?: string, error?: string, response?: string }} Call */
+
+/** @type {Map<string, Call>} */
+const calls = new Map();
+let answering = false;
+/** @type {Set<string>} */
+let openAtStart = new Set();
+
+// Answered boxes keep their filled field, which can hold thousands of
+// characters; only the header with the function name stays visible, and the
+// turn's edit and rerun strip goes too, so answered calls read as a short list.
+const ANSWERED_CALL = `${TURN}:has(${CALL_BOX}):not(:has(${CALL_BOX} ${SEND}))`;
+const style = document.createElement("style");
+style.textContent = `
+${ANSWERED_CALL} ${CALL_BOX} .mat-expansion-panel-content-wrapper { display: none !important; }
+${ANSWERED_CALL} .turn-action-strip { display: none !important; }
+${ANSWERED_CALL} .chat-turn-container { padding-top: 0 !important; padding-bottom: 4px !important; }
+.${PANEL} { margin: 8px 0 4px; padding: 12px; border: 1px solid #5f6368; border-radius: 8px; font: 14px/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
+.${PANEL} p { margin: 0 0 8px; }
+.${PANEL} code { display: block; margin: 0 0 8px; padding: 8px; border-radius: 4px; background: rgba(127, 127, 127, 0.15); white-space: pre-wrap; }
+.${PANEL} button { min-width: 88px; margin: 0 8px 0 0; padding: 6px 12px; border-radius: 6px; border: 1px solid #5f6368; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.${PANEL} button.primary { background: #8ab4f8; border-color: #8ab4f8; color: #202124; }
+`;
+document.head.append(style);
+
+/**
+ * @param {any} msg
+ * @returns {Promise<any>}
+ */
+async function ask(msg) {
+  const reply = await chrome.runtime.sendMessage(msg);
+  if (!reply?.ok) throw new Error(reply?.error ?? "The Snowgate extension did not answer.");
+  return reply.value;
+}
+
+const wait = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms));
+
+/** @param {string} id */
+function turnById(id) {
+  return /** @type {HTMLElement | null} */ (document.getElementById(id));
+}
+
+/** @param {Element} turn */
+function boxOf(turn) {
+  const box = turn.querySelector(CALL_BOX);
+  const field = /** @type {HTMLInputElement | null} */ (box?.querySelector(RESPONSE_FIELD) ?? null);
+  const send = /** @type {HTMLButtonElement | null} */ (box?.querySelector(SEND) ?? null);
+  return { box, field, send };
+}
+
+/** @returns {Array<{ id: string, name: string, argsText: string }>} */
+function openCalls() {
+  return [...document.querySelectorAll(TURN)].flatMap((turn) => {
+    const { box, field, send } = boxOf(turn);
+    if (!box || !field || !turn.id) return [];
+    if (!SnowgateCalls.isOpen({ hasSend: send !== null, value: field.value })) return [];
+    return [{ id: turn.id, name: box.querySelector(CALL_NAME)?.textContent?.trim() ?? "", argsText: box.querySelector(CALL_ARGS)?.textContent ?? "" }];
+  });
+}
+
+/**
+ * @param {string} id
+ * @param {import("./types").CallEvent} event
+ * @param {Partial<Call>} [changes]
+ */
+function move(id, event, changes = {}) {
+  const call = calls.get(id);
+  if (!call) return;
+  calls.set(id, { ...call, ...changes, state: SnowgateCalls.next(call.state, event) });
+  render(id);
+}
+
+// Pastes the answer and clicks Send. AI Studio's form reads the field's input
+// event; Send enables a moment later for long answers. One delivery per box
+// at a time: a second Send click on the same box stops the model's run.
+/** @type {Set<string>} */
+const delivering = new Set();
+/** @type {Map<string, number>} */
+const sentAt = new Map();
+// A box shown empty again this long after its Send was re-rendered by AI
+// Studio, not just slow to update, so the kept answer is pasted again.
+const RESEND_AFTER_MS = 3000;
+
+/**
+ * @param {string} id
+ * @returns {Promise<void>}
+ */
+async function deliver(id) {
+  const call = calls.get(id);
+  const turn = turnById(id);
+  if (!call?.response || !turn || delivering.has(id)) return;
+  if (Date.now() - (sentAt.get(id) ?? 0) < RESEND_AFTER_MS) return;
+  const { field, send } = boxOf(turn);
+  if (!field || !send) return; // answered already
+  delivering.add(id);
+  try {
+    if (field.value !== call.response) {
+      field.value = call.response;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    for (let waited = 0; waited < SEND_WAIT_MS; waited += 200) {
+      await wait(200);
+      if (send.getAttribute("aria-disabled") !== "true") {
+        // The answer stays kept: if AI Studio shows this box empty again, it is pasted again.
+        sentAt.set(id, Date.now());
+        send.click();
+        return;
+      }
+    }
+  } finally {
+    delivering.delete(id);
+  }
+}
+
+/**
+ * @param {string} id
+ * @param {Outcome} outcome
+ */
+function settle(id, outcome) {
+  if (outcome.kind === "needs_approval") {
+    move(id, "got_approval", { command: outcome.command, reason: outcome.reason });
+    return;
+  }
+  move(id, "got_answer", { response: JSON.stringify(outcome.response) });
+  void deliver(id);
+}
+
+/** @param {string} id */
+async function run(id) {
+  const call = calls.get(id);
+  if (!call) return;
+  if (call.parseError) {
+    settle(id, { kind: "answer", response: { error: call.parseError } });
+    return;
+  }
+  try {
+    settle(id, await ask({ type: "call", turnId: id, name: call.name, args: call.args }));
+  } catch (err) {
+    move(id, "failed", { error: err instanceof Error ? err.message : String(err) });
+  }
+}
+
+/**
+ * Only a person's click counts: AI Studio's own scripts, or text the model
+ * wrote, cannot make a trusted click.
+ * @param {string} label
+ * @param {() => void} onClick
+ * @param {boolean} [primary]
+ */
+function button(label, onClick, primary = false) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = label;
+  if (primary) b.className = "primary";
+  b.addEventListener("click", (e) => {
+    if (!e.isTrusted) return;
+    onClick();
+  });
+  return b;
+}
+
+/** @param {string} text */
+function paragraph(text) {
+  const p = document.createElement("p");
+  p.textContent = text;
+  return p;
+}
+
+/** @param {string} id */
+function render(id) {
+  const call = calls.get(id);
+  const turn = turnById(id);
+  const box = turn?.querySelector(CALL_BOX);
+  if (!call || !box) return;
+  box.querySelector(`.${PANEL}`)?.remove();
+  if (call.state !== "waiting_click" && call.state !== "waiting_approval") return;
+
+  const panel = document.createElement("div");
+  panel.className = PANEL;
+  if (call.state === "waiting_click") {
+    if (call.error) panel.append(paragraph(call.error));
+    panel.append(
+      button(`Run ${call.name} with Snowgate`, () => {
+        move(id, "click_run", { error: undefined });
+        void run(id);
+      }, true),
+    );
+  } else {
+    const command = call.command ?? "";
+    const code = document.createElement("code");
+    code.textContent = command;
+    panel.append(paragraph("Snowgate needs your OK to run this command:"), code, paragraph(`It needs your OK because it ${call.reason ?? "is not read-only"}.`));
+    panel.append(
+      button("Allow", async () => {
+        move(id, "allow");
+        try {
+          settle(id, await ask({ type: "approve", turnId: id, command }));
+        } catch (err) {
+          move(id, "failed", { error: err instanceof Error ? err.message : String(err) });
+        }
+      }, true),
+      button("Deny", async () => {
+        move(id, "deny", { response: JSON.stringify(SnowgateCalls.deniedResponse(command)) });
+        await ask({ type: "deny", turnId: id, command });
+        void deliver(id);
+      }),
+    );
+  }
+  box.append(panel);
+}
+
+async function loop() {
+  for (const open of openCalls()) {
+    const known = calls.get(open.id);
+    if (known) {
+      // AI Studio re-renders turns: paste the kept answer again, or put the panel back.
+      if (known.response) await deliver(open.id);
+      else if (known.state.startsWith("waiting") && !turnById(open.id)?.querySelector(`.${PANEL}`)) render(open.id);
+      continue;
+    }
+    if (!answering) continue;
+    const parsed = SnowgateCalls.parseArgs(open.argsText);
+    const call = { name: open.name, args: parsed.ok ? parsed.args : {}, ...(parsed.ok ? {} : { parseError: parsed.error }) };
+    if (openAtStart.has(open.id)) {
+      calls.set(open.id, { ...call, state: SnowgateCalls.next(undefined, "seen_existing") });
+      render(open.id);
+    } else {
+      calls.set(open.id, { ...call, state: SnowgateCalls.next(undefined, "seen_new") });
+      void run(open.id);
+    }
+  }
+}
+
+/**
+ * Waits for the page to show something, because AI Studio renders after
+ * animations, and not at all while its tab is hidden.
+ * @template T
+ * @param {() => T | null | undefined} find
+ * @param {string} missing what to tell the person when it never appears
+ * @returns {Promise<T>}
+ */
+async function waitFor(find, missing) {
+  for (let waited = 0; waited < 5000; waited += 100) {
+    const found = find();
+    if (found) return found;
+    await wait(100);
+  }
+  throw new Error(missing);
+}
+
+// Turns on the Function calling switch and puts Snowgate's tools in its
+// declarations editor, as a person would in the Run settings panel.
+async function loadTools() {
+  const declarations = await ask({ type: "declarations" });
+  const text = JSON.stringify(declarations, null, 2);
+  const toggle = await waitFor(() => document.querySelector('button[role="switch"][aria-label="Function calling"]'), "Open the Run settings panel in AI Studio, then try again.");
+  if (toggle.getAttribute("aria-checked") !== "true") /** @type {HTMLElement} */ (toggle).click();
+  const edit = await waitFor(() => document.querySelector('button[aria-label="Edit function declarations"]:not([aria-disabled="true"])'), "AI Studio did not turn on Function calling.");
+  /** @type {HTMLElement} */ (edit).click();
+  const dialog = await waitFor(() => document.querySelector("mat-dialog-container"), "The function declarations window did not open.");
+  const codeTab = [...dialog.querySelectorAll("button")].find((b) => b.textContent?.trim().endsWith("Code Editor"));
+  codeTab?.click();
+  // The editor is in the page but has no size until the Code Editor tab shows it.
+  const editor = await waitFor(() => {
+    const area = dialog.querySelector("textarea");
+    return area && area.getBoundingClientRect().height > 0 ? area : null;
+  }, "The function declarations window has no code editor.");
+  editor.value = text;
+  editor.dispatchEvent(new Event("input", { bubbles: true }));
+  const save = await waitFor(() => [...dialog.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save"), "The function declarations window has no Save button.");
+  if (editor.value !== text) throw new Error("AI Studio did not take the tools. Try again.");
+  save.click();
+  await waitFor(() => (document.contains(dialog) ? null : true), "AI Studio did not save the tools.");
+  return declarations.length;
+}
+
+chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+  if (msg?.type !== "load_tools") return false;
+  loadTools().then(
+    (count) => reply({ ok: true, value: count }),
+    (err) => reply({ ok: false, error: err instanceof Error ? err.message : String(err) }),
+  );
+  return true;
+});
+
+/** @param {boolean} on */
+function setAnswering(on) {
+  // Boxes already open when answering starts wait for a click: the person
+  // may not have meant them for Snowgate.
+  if (on && !answering) openAtStart = new Set(openCalls().map((c) => c.id));
+  answering = on;
+}
+
+chrome.storage.local.get("snowgateOn").then(({ snowgateOn }) => setAnswering(snowgateOn === true));
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && "snowgateOn" in changes) setAnswering(changes.snowgateOn.newValue === true);
+});
+
+setInterval(() => void loop(), LOOP_MS);

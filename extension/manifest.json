@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Snowgate for AI Studio",
+  "version": "0.5.0",
+  "description": "Runs Snowgate's coding tools on your computer when Gemini calls them in Google AI Studio.",
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1:8001/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://aistudio.google.com/*"],
+      "js": ["calls.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": { "default_popup": "popup.html", "default_title": "Snowgate" }
+}

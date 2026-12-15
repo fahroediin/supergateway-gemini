@@ -59,6 +59,12 @@ export class CommandApprovals {
     this.#onNotice(known ? { kind: "reminder", command, at } : { kind: "requested", command, reason, at });
   }
 
+  // Why a waiting command needs the person's OK, for AI Studio's Allow panel.
+  reasonFor(command: string): string | undefined {
+    this.#sweepExpired();
+    return this.#entries.get(command)?.reason;
+  }
+
   // Called by the approval tool, after the person allowed it in Gemini's
   // card. Every call renames the tool, whatever the outcome.
   take(command: string): TakeResult {

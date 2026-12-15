@@ -97,7 +97,8 @@ test("a command that needs approval waits, and runs once after approve", async (
   const asked = await request("POST", "/aistudio/call", { body: { name: "run_command", args: { command: "ls .." } } });
   assert.equal(asked.body.kind, "needs_approval");
   assert.equal(asked.body.command, "ls ..");
-  assert.match(String(asked.body.reason), /outside the shared folder/);
+  // The guard's own words, to follow "It needs your OK because it …".
+  assert.match(String(asked.body.reason), /^uses a path outside the shared folder/);
 
   const ran = await request("POST", "/aistudio/approve", { body: { command: "ls .." } });
   assert.equal(ran.body.kind, "answer");

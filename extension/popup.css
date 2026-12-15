@@ -1,0 +1,68 @@
+:root {
+  color-scheme: light dark;
+  --muted: #80868b;
+  --line: #9aa0a6;
+  --accent: #1a73e8;
+}
+body {
+  width: 340px;
+  margin: 0;
+  padding: 16px;
+  font: 14px/1.5 system-ui, sans-serif;
+}
+h1 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+p {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+#message:empty {
+  display: none;
+}
+label {
+  display: block;
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line, #9aa0a6);
+  border-radius: 6px;
+  font-size: 16px;
+  background: transparent;
+  color: inherit;
+}
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+button {
+  min-width: 72px;
+  padding: 6px 12px;
+  border: 1px solid var(--line, #9aa0a6);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+  color: var(--muted, #80868b);
+}
+#toggle[aria-pressed="true"] {
+  border-color: var(--accent, #1a73e8);
+  color: var(--accent, #1a73e8);
+}

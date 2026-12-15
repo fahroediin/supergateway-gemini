@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Snowgate</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <h1>Snowgate</h1>
+    <p id="status" role="status">Checking Snowgate…</p>
+    <label for="key">Key</label>
+    <div class="row">
+      <input id="key" type="password" autocomplete="off" spellcheck="false" />
+      <button id="save" type="button">Save</button>
+    </div>
+    <div class="actions">
+      <button id="load" type="button">Load tools into this prompt</button>
+      <button id="toggle" type="button">Start answering</button>
+    </div>
+    <p id="message" role="alert"></p>
+    <script src="popup.js"></script>
+  </body>
+</html>
