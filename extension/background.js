@@ -41,11 +41,13 @@ async function handle(msg) {
       const r = await snowgate("/aistudio/declarations");
       return { folder: r.folder, tools: r.declarations.length };
     }
-    case "declarations":
-      return (await snowgate("/aistudio/declarations")).declarations;
+    case "declarations": {
+      const r = await snowgate("/aistudio/declarations");
+      return { declarations: r.declarations, changes: r.changes };
+    }
     case "setup": {
       const r = await snowgate("/aistudio/declarations");
-      return { declarations: r.declarations, instructions: r.instructions };
+      return { declarations: r.declarations, changes: r.changes, instructions: r.instructions };
     }
     case "call":
       return snowgate("/aistudio/call", { turnId: msg.turnId, name: msg.name, args: msg.args });

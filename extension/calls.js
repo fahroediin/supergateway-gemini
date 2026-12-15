@@ -5,8 +5,10 @@
 //
 // State machine for one call (one AI Studio turn, keyed by its turn-<uuid> id):
 //   (new)            → running           seen_new       the box appeared after the person pressed Run in this tab
-//   (new)            → waiting_click     seen_existing  any other box: a reloaded tab, an old prompt, or Snowgate not reachable
-//   waiting_click    → running           click_run      the person clicked "Run with Snowgate"
+//   (new)            → waiting_click     seen_existing  any other box: a reloaded tab, an old prompt, Snowgate not
+//                                                       reachable, or a tool that changes things while "Ask before changes" is on
+//   waiting_click    → running           click_run      the person clicked "Run … with Snowgate"
+//   waiting_click    → answered          deny           the person clicked Deny; the model learns the call did not run
 //   running          → answered          got_answer     Snowgate answered; the extension pastes it and clicks Send
 //   running          → waiting_approval  got_approval   the command needs the person's OK
 //   running          → waiting_click     failed         Snowgate could not be reached; the person can try again
@@ -22,6 +24,7 @@
     "new:seen_new": "running",
     "new:seen_existing": "waiting_click",
     "waiting_click:click_run": "running",
+    "waiting_click:deny": "answered",
     "running:got_answer": "answered",
     "running:got_approval": "waiting_approval",
     "running:failed": "waiting_click",
@@ -71,5 +74,10 @@
     return { error: `The user did not allow this command, so it did not run: ${command}` };
   }
 
-  globalThis.SnowgateCalls = { next, parseArgs, isOpen, deniedResponse };
+  /** @param {string} name */
+  function deniedCall(name) {
+    return { error: `The user did not allow this call to ${name}, so it did not run.` };
+  }
+
+  globalThis.SnowgateCalls = { next, parseArgs, isOpen, deniedResponse, deniedCall };
 })();

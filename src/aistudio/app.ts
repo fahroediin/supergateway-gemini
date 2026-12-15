@@ -58,8 +58,8 @@ export function createAiStudioApp(opts: { deps: SnowgateDeps; key: string; port:
 
   app.get("/aistudio/declarations", async (_req, res, next) => {
     try {
-      const [declarations, instructions] = await Promise.all([listDeclarations(deps), systemInstructions(deps)]);
-      res.json({ folder: deps.folder, declarations, instructions });
+      const [{ declarations, changes }, instructions] = await Promise.all([listDeclarations(deps), systemInstructions(deps)]);
+      res.json({ folder: deps.folder, declarations, changes, instructions });
     } catch (err) {
       next(err);
     }

@@ -47,16 +47,19 @@ function toResponse(result: ToolResult): FunctionResponse {
   return result.isError ? { error: text } : { output: text };
 }
 
-export async function listDeclarations(deps: SnowgateDeps): Promise<Declaration[]> {
+// changes names the tools that change the folder or run commands (marked
+// destructive), so the extension can ask the person first. It travels beside
+// the declarations, because AI Studio's editor accepts only declaration fields.
+export async function listDeclarations(deps: SnowgateDeps): Promise<{ declarations: Declaration[]; changes: string[] }> {
   return withClient(deps, async (client) => {
-    const { tools } = await client.listTools();
-    return tools
-      .filter((tool) => !APPROVAL_TOOL.test(tool.name))
-      .map((tool) => {
-        // AI Studio refuses $schema in a declaration.
-        const { $schema: _schema, ...parameters } = tool.inputSchema as Record<string, unknown>;
-        return { name: tool.name, description: tool.description ?? "", parameters };
-      });
+    const tools = (await client.listTools()).tools.filter((tool) => !APPROVAL_TOOL.test(tool.name));
+    const declarations = tools.map((tool) => {
+      // AI Studio refuses $schema in a declaration.
+      const { $schema: _schema, ...parameters } = tool.inputSchema as Record<string, unknown>;
+      return { name: tool.name, description: tool.description ?? "", parameters };
+    });
+    const changes = tools.filter((tool) => tool.annotations?.destructiveHint === true).map((tool) => tool.name);
+    return { declarations, changes };
   });
 }
 

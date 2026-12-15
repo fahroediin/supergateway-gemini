@@ -159,7 +159,9 @@ If a command needs your OK, the box of that call shows the command and the butto
 
 > **Warning:** Do not click **Allow** for a command that you do not understand. An approved command runs with your tokens and keys.
 
-> **Caution:** In AI Studio, Snowgate does not ask before it edits a file or runs a command from the "Allowed" group. In the Gemini app, a card asks first, unless you clicked **Always allow**. Use AI Studio only on a folder that you can restore, for example a folder in Git.
+While **Ask before changes** is on, a call that edits a file or runs a command shows the call in its box, with the buttons **Run … with Snowgate** and **Deny**. **Ask before changes** is on until you turn it off.
+
+> **Caution:** If you turn off **Ask before changes**, Snowgate does not ask before it edits a file or runs a command from the "Allowed" group. Use AI Studio only on a folder that you can restore, for example a folder in Git.
 
 > **Note:** The extension runs a call only after you click **Run** in that tab. A call in an old prompt, or in a tab that you reloaded, shows the button **Run … with Snowgate**.
 

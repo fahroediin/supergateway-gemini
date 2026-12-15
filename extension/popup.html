@@ -27,6 +27,11 @@
         <span id="answerLabel">Answer function calls</span>
         <button id="answer" class="switch" type="button" role="switch" aria-checked="false" aria-labelledby="answerLabel"><span class="knob"></span></button>
       </div>
+      <div class="switch-row">
+        <span id="askLabel">Ask before changes</span>
+        <button id="ask" class="switch" type="button" role="switch" aria-checked="true" aria-labelledby="askLabel" aria-describedby="askHint"><span class="knob"></span></button>
+      </div>
+      <p id="askHint" class="hint">Edits and commands wait for your click in AI Studio.</p>
       <button id="load" class="primary" type="button">Load tools into this prompt</button>
       <p id="message" class="message" role="status"></p>
     </section>

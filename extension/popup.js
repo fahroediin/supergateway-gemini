@@ -12,6 +12,7 @@ const setupText = $("setupText");
 const setupCommand = $("setupCommand");
 const controls = $("controls");
 const answer = $("answer");
+const askSwitch = $("ask");
 const load = /** @type {HTMLButtonElement} */ ($("load"));
 const message = $("message");
 const keyBox = /** @type {HTMLDetailsElement} */ ($("keyBox"));
@@ -87,6 +88,7 @@ async function render() {
   setupCommand.hidden = conn.kind !== "not_running" && conn.kind !== "no_key";
   controls.setAttribute("aria-disabled", String(!connected));
   answer.toggleAttribute("disabled", !connected);
+  askSwitch.toggleAttribute("disabled", !connected);
   load.disabled = !connected || tabId === undefined;
   if (conn.kind !== "connected" && conn.kind !== "not_running") keyBox.open = true;
 
@@ -125,6 +127,12 @@ answer.addEventListener("click", async () => {
   showAnswering(on);
 });
 
+askSwitch.addEventListener("click", async () => {
+  const on = askSwitch.getAttribute("aria-checked") !== "true";
+  await chrome.storage.local.set({ snowgateAskChanges: on });
+  askSwitch.setAttribute("aria-checked", String(on));
+});
+
 load.addEventListener("click", async () => {
   const tabId = await aiStudioTab();
   if (tabId === undefined) return say("Open a prompt in aistudio.google.com, or reload its tab, then try again.", "bad");
@@ -157,4 +165,6 @@ keyForm.addEventListener("submit", async (e) => {
 });
 
 chrome.storage.local.get("snowgateOn").then(({ snowgateOn }) => showAnswering(snowgateOn === true));
+// On unless the person turned it off, as in the content script.
+chrome.storage.local.get("snowgateAskChanges").then(({ snowgateAskChanges }) => askSwitch.setAttribute("aria-checked", String(snowgateAskChanges !== false)));
 void render();

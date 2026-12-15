@@ -82,6 +82,11 @@ test("declarations are Snowgate's tools in AI Studio's form, without the approva
   assert.ok(names.includes("read_file") && names.includes("run_command") && names.includes("project_map"), names.join(" "));
   assert.ok(!names.some((n) => n.startsWith("approve_command_")), names.join(" "));
   assert.ok(declarations.every((d) => d.parameters.type === "object" && !("$schema" in d.parameters)));
+  // The tools the extension can ask about: the ones that change things.
+  const changes = r.body.changes as string[];
+  for (const name of ["write_file", "edit_file", "run_command", "start_process"]) assert.ok(changes.includes(name), name);
+  for (const name of ["read_file", "run_readonly_command", "project_map", "get_context"]) assert.ok(!changes.includes(name), name);
+  assert.ok(declarations.every((d) => !("changes" in d)), "declarations stay as AI Studio accepts them");
   // AI Studio has no MCP instructions, so they come along for System instructions.
   const instructions = String(r.body.instructions);
   assert.match(instructions, new RegExp(`You work in the folder ${folder.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}`));

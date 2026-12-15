@@ -209,6 +209,12 @@ button:disabled {
   }
 }
 
+.hint {
+  margin: -6px 0 0;
+  color: var(--dim, #9fb0c3);
+  font-size: 12px;
+}
+
 .message:empty {
   display: none;
 }

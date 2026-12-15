@@ -6,6 +6,7 @@ type CallsApi = {
   parseArgs(text: string): { ok: true; args: Record<string, unknown> } | { ok: false; error: string };
   isOpen(box: { hasSend: boolean; value: string }): boolean;
   deniedResponse(command: string): { error: string };
+  deniedCall(name: string): { error: string };
 };
 
 // calls.js is a plain browser script that sets globalThis.SnowgateCalls.
@@ -16,6 +17,7 @@ test("a call follows the state machine, and any other step is refused", () => {
   assert.equal(calls.next(undefined, "seen_new"), "running");
   assert.equal(calls.next(undefined, "seen_existing"), "waiting_click");
   assert.equal(calls.next("waiting_click", "click_run"), "running");
+  assert.equal(calls.next("waiting_click", "deny"), "answered");
   assert.equal(calls.next("running", "got_answer"), "answered");
   assert.equal(calls.next("running", "got_approval"), "waiting_approval");
   assert.equal(calls.next("running", "failed"), "waiting_click");
@@ -44,6 +46,7 @@ test("a box is open only with its Send button and an empty field", () => {
   assert.equal(calls.isOpen({ hasSend: true, value: '{"output":"x"}' }), false);
 });
 
-test("a denied command tells the model it did not run", () => {
+test("a denied command or call tells the model it did not run", () => {
   assert.match(calls.deniedResponse("rm -rf build").error, /did not allow .* rm -rf build/);
+  assert.match(calls.deniedCall("write_file").error, /did not allow this call to write_file, so it did not run/);
 });

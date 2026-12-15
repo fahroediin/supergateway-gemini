@@ -28,7 +28,9 @@ const SEND_WAIT_MS = 5000;
 
 /** @typedef {import("./types").CallState} CallState */
 /** @typedef {import("./types").Outcome} Outcome */
-/** @typedef {{ state: CallState, name: string, args: Record<string, unknown>, parseError?: string, command?: string, reason?: string, error?: string, response?: string }} Call */
+// waitsFor says why a waiting_click call waits: a box that was open before
+// the person's Run, or a tool that changes things while "Ask before changes" is on.
+/** @typedef {{ state: CallState, name: string, args: Record<string, unknown>, parseError?: string, waitsFor?: "click" | "change", command?: string, reason?: string, error?: string, response?: string }} Call */
 
 /** @type {Map<string, Call>} */
 const calls = new Map();
@@ -38,6 +40,10 @@ let armed = false;
 let promptPath = location.pathname;
 /** @type {Set<string> | null} Snowgate's function names; null until Snowgate answers */
 let toolNames = null;
+/** @type {Set<string>} Snowgate's tools that change the folder or run commands */
+let changeNames = new Set();
+// "Ask before changes" in the popup; on unless the person turned it off.
+let askChanges = true;
 
 // Answered boxes keep their filled field, which can hold thousands of
 // characters; only the header with the function name stays visible, and the
@@ -247,6 +253,17 @@ function title(text) {
   return p;
 }
 
+// The arguments of a call the person is asked about, shortened so a long
+// file body does not fill the page.
+const ARGS_SHOWN = 1200;
+/** @param {Record<string, unknown>} args */
+function argsBlock(args) {
+  const code = document.createElement("code");
+  const text = JSON.stringify(args, null, 2);
+  code.textContent = text.length > ARGS_SHOWN ? `${text.slice(0, ARGS_SHOWN)}\n… (${text.length - ARGS_SHOWN} more characters)` : text;
+  return code;
+}
+
 /** @param {string} text */
 function paragraph(text) {
   const p = document.createElement("p");
@@ -268,13 +285,25 @@ function render(id) {
   const actions = document.createElement("div");
   actions.className = "snowgate-actions";
   if (call.state === "waiting_click") {
-    panel.append(title(call.error ? "Snowgate could not run this call" : "Snowgate is waiting for you"));
-    panel.append(paragraph(call.error ?? "This call was open before you clicked Run in this tab, so it runs only when you say so."));
+    if (call.error) {
+      panel.append(title("Snowgate could not run this call"), paragraph(call.error));
+    } else if (call.waitsFor === "change") {
+      panel.append(title(`Gemini wants to run ${call.name}`), argsBlock(call.args));
+      const why = paragraph("This tool changes files or runs a command, and Ask before changes is on.");
+      why.className = "snowgate-why";
+      panel.append(why);
+    } else {
+      panel.append(title("Snowgate is waiting for you"), paragraph("This call was open before you clicked Run in this tab, so it runs only when you say so."));
+    }
     actions.append(
       button(`Run ${call.name} with Snowgate`, () => {
         move(id, "click_run", { error: undefined });
         void run(id);
       }, true),
+      button("Deny", () => {
+        move(id, "deny", { response: JSON.stringify(SnowgateCalls.deniedCall(call.name)) });
+        void deliver(id);
+      }),
     );
     panel.append(actions);
   } else {
@@ -321,11 +350,12 @@ async function loop() {
     if (toolNames && !toolNames.has(open.name)) continue;
     const parsed = SnowgateCalls.parseArgs(open.argsText);
     const call = { name: open.name, args: parsed.ok ? parsed.args : {}, ...(parsed.ok ? {} : { parseError: parsed.error }) };
-    if (armed && toolNames) {
+    const asksFirst = askChanges && changeNames.has(open.name);
+    if (armed && toolNames && !asksFirst) {
       calls.set(open.id, { ...call, state: SnowgateCalls.next(undefined, "seen_new") });
       void run(open.id);
     } else {
-      calls.set(open.id, { ...call, state: SnowgateCalls.next(undefined, "seen_existing") });
+      calls.set(open.id, { ...call, waitsFor: armed && toolNames ? "change" : "click", state: SnowgateCalls.next(undefined, "seen_existing") });
       render(open.id);
     }
   }
@@ -342,7 +372,9 @@ document.addEventListener("keydown", (e) => {
 
 async function refreshToolNames() {
   try {
-    toolNames = new Set((await ask({ type: "declarations" })).map((/** @type {{ name: string }} */ d) => d.name));
+    const { declarations, changes } = await ask({ type: "declarations" });
+    toolNames = new Set(declarations.map((/** @type {{ name: string }} */ d) => d.name));
+    changeNames = new Set(changes);
   } catch {
     // Snowgate is not running yet: boxes wait for a click, which shows why.
     toolNames = null;
@@ -375,8 +407,9 @@ const SWITCH = (/** @type {string} */ label) => `button[role="switch"][aria-labe
 // Search is on (checked live on 2026-12-15), so that is turned off first.
 /** @returns {Promise<{ tools: number, turnedOff: string[] }>} */
 async function loadTools() {
-  const { declarations, instructions } = await ask({ type: "setup" });
+  const { declarations, changes, instructions } = await ask({ type: "setup" });
   toolNames = new Set(declarations.map((/** @type {{ name: string }} */ d) => d.name));
+  changeNames = new Set(changes);
   /** @type {string[]} */
   const turnedOff = [];
   if (document.querySelector(SWITCH("Grounding with Google Search"))?.getAttribute("aria-checked") === "true") {
@@ -468,8 +501,10 @@ function setAnswering(on) {
 }
 
 chrome.storage.local.get("snowgateOn").then(({ snowgateOn }) => setAnswering(snowgateOn === true));
+chrome.storage.local.get("snowgateAskChanges").then(({ snowgateAskChanges }) => (askChanges = snowgateAskChanges !== false));
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && "snowgateOn" in changes) setAnswering(changes.snowgateOn.newValue === true);
+  if (area === "local" && "snowgateAskChanges" in changes) askChanges = changes.snowgateAskChanges.newValue !== false;
 });
 
 setInterval(() => void loop(), LOOP_MS);

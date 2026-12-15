@@ -19,6 +19,7 @@ declare global {
     parseArgs(text: string): { ok: true; args: Record<string, unknown> } | { ok: false; error: string };
     isOpen(box: { hasSend: boolean; value: string }): boolean;
     deniedResponse(command: string): { error: string };
+    deniedCall(name: string): { error: string };
   };
   function importScripts(...urls: string[]): void;
   const chrome: {
