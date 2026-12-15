@@ -86,3 +86,39 @@ test("a failed track turns Gortex off with the reason", async () => {
     delete process.env.FAKE_GORTEX_TRACK;
   }
 });
+
+const until = async (seen: () => boolean) => {
+  for (let i = 0; i < 100 && !seen(); i++) await new Promise((r) => setTimeout(r, 50));
+  assert.ok(seen(), recorded());
+};
+
+test("a stop while Gortex checks for its daemon starts no daemon", async () => {
+  fs.rmSync(logFile, { force: true });
+  process.env.FAKE_GORTEX_STATUS_MS = "800";
+  try {
+    const gortex = new Gortex(FAKE, folder);
+    const starting = gortex.start();
+    await until(() => recorded().includes("daemon status"));
+    await gortex.stop();
+    assert.deepEqual(await starting, { kind: "off", reason: "Snowgate stopped" });
+    assert.doesNotMatch(recorded(), /daemon start|^track /m);
+  } finally {
+    delete process.env.FAKE_GORTEX_STATUS_MS;
+  }
+});
+
+test("a stop while Gortex starts its daemon waits for it, then stops that daemon", async () => {
+  fs.rmSync(logFile, { force: true });
+  process.env.FAKE_GORTEX_START_MS = "800";
+  try {
+    const gortex = new Gortex(FAKE, folder);
+    const starting = gortex.start();
+    await until(() => recorded().includes("daemon start begun"));
+    await gortex.stop();
+    assert.match(recorded(), /^daemon start\ndaemon stop$/m);
+    assert.equal((await starting).kind, "off");
+    assert.doesNotMatch(recorded(), /^track /m);
+  } finally {
+    delete process.env.FAKE_GORTEX_START_MS;
+  }
+});

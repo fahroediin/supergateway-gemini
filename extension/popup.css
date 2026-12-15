@@ -1,0 +1,277 @@
+/* The README banner's palette, so the popup and the in-page panels match Snowgate's look. */
+:root {
+  color-scheme: dark;
+  --bg: #0a0f17;
+  --panel: #111926;
+  --line: #1f2a3a;
+  --text: #e8eef5;
+  --dim: #9fb0c3;
+  --ice: #8fd3ff;
+  --ok: #5fd38d;
+  --warn: #f2b544;
+  --bad: #ff7a70;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  width: 320px;
+  margin: 0;
+  padding: 14px 16px 16px;
+  background: var(--bg, #0a0f17);
+  color: var(--text, #e8eef5);
+  font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+::selection {
+  background: rgba(143, 211, 255, 0.35);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ice, #8fd3ff);
+  outline-offset: 2px;
+}
+
+p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.head img {
+  flex: none;
+}
+
+h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.state {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--dim, #9fb0c3);
+}
+
+.state[data-tone="ok"] {
+  color: var(--ok, #5fd38d);
+}
+
+.state[data-tone="warn"] {
+  color: var(--warn, #f2b544);
+}
+
+.state[data-tone="bad"] {
+  color: var(--bad, #ff7a70);
+}
+
+.folder {
+  margin: 0 0 14px;
+}
+
+.folder-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.folder-path {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--dim, #9fb0c3);
+  font: 11.5px/1.4 ui-monospace, "JetBrains Mono", Menlo, monospace;
+}
+
+.setup {
+  margin: 0 0 14px;
+  color: var(--dim, #9fb0c3);
+}
+
+.setup code {
+  display: block;
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--panel, #111926);
+  color: var(--text, #e8eef5);
+  font: 12px/1.4 ui-monospace, "JetBrains Mono", Menlo, monospace;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line, #1f2a3a);
+}
+
+.controls[aria-disabled="true"] {
+  opacity: 0.45;
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.switch-row span {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Its own size: the generic button rule below sets a minimum width and height. */
+button.switch {
+  position: relative;
+  flex: none;
+  width: 36px;
+  min-width: 0;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--line, #1f2a3a);
+  border-radius: 999px;
+  background: var(--panel, #111926);
+  cursor: pointer;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out;
+}
+
+.switch .knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--dim, #9fb0c3);
+  transition: transform 160ms ease-out, background-color 160ms ease-out;
+}
+
+.switch[aria-checked="true"] {
+  background: var(--ice, #8fd3ff);
+  border-color: var(--ice, #8fd3ff);
+}
+
+.switch[aria-checked="true"] .knob {
+  transform: translateX(16px);
+  background: var(--bg, #0a0f17);
+}
+
+button {
+  min-width: 64px;
+  min-height: 32px;
+  padding: 6px 12px;
+  border: 1px solid var(--line, #1f2a3a);
+  border-radius: 8px;
+  background: var(--panel, #111926);
+  color: var(--text, #e8eef5);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--ice, #8fd3ff);
+  border-color: var(--ice, #8fd3ff);
+  color: var(--bg, #0a0f17);
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+@media (hover: hover) {
+  button:not(:disabled):not(.switch):hover {
+    border-color: var(--dim, #9fb0c3);
+  }
+
+  button.primary:not(:disabled):hover {
+    background: #b3e2ff;
+    border-color: #b3e2ff;
+  }
+}
+
+.hint {
+  margin: -6px 0 0;
+  color: var(--dim, #9fb0c3);
+  font-size: 12px;
+}
+
+.message:empty {
+  display: none;
+}
+
+.message {
+  color: var(--dim, #9fb0c3);
+}
+
+.message[data-tone="ok"] {
+  color: var(--ok, #5fd38d);
+}
+
+.message[data-tone="bad"] {
+  color: var(--bad, #ff7a70);
+}
+
+.key {
+  margin: 14px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line, #1f2a3a);
+}
+
+.key summary {
+  color: var(--dim, #9fb0c3);
+  cursor: pointer;
+}
+
+.key-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+.key-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line, #1f2a3a);
+  border-radius: 8px;
+  background: var(--panel, #111926);
+  color: var(--text, #e8eef5);
+  font: 16px/1.3 ui-monospace, "JetBrains Mono", Menlo, monospace;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch,
+  .switch .knob {
+    transition: none;
+  }
+}

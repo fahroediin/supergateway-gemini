@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- The gate alone: at 16 px the snowflake would be noise. -->
+  <rect width="16" height="16" rx="3.5" fill="#0a0f17"/>
+  <path d="M4.5 13.5V8a3.5 3.5 0 0 1 7 0v5.5" fill="none" stroke="#8fd3ff" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="8" cy="10" r="1.2" fill="#e8eef5"/>
+</svg>

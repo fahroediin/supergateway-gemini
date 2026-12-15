@@ -129,6 +129,48 @@ Each new command first shows the card "Let Gemini use run command?", and a risky
 
 > **Note:** If you do not select Snowgate with `@`, Gemini can use a different app, for example Google Drive.
 
+## Use Snowgate in Google AI Studio
+
+Google AI Studio cannot connect to an MCP server. The Snowgate extension for Brave or Chrome gives Gemini's function calls in AI Studio to Snowgate. In this mode, Snowgate runs on your computer only and uses no tunnel.
+
+Do these steps one time:
+
+1. Download `snowgate_extension.zip` from the [latest release](https://github.com/snowfluke/snowgate/releases/latest) and unzip it.
+2. In the browser, open `brave://extensions` or `chrome://extensions`.
+3. Turn on **Developer mode**.
+4. Click **Load unpacked** and select the unzipped folder.
+5. In a terminal, run `snowgate <folder> --aistudio`.
+6. Find the key in the terminal, after "Paste this key into the Snowgate extension".
+7. Click the Snowgate icon in the browser toolbar. Paste the key in **Key** and click **Save**.
+
+Snowgate keeps the key in `~/.snowgate/aistudio-key`, so the key stays the same after a restart.
+
+Do these steps for each prompt:
+
+1. Start Snowgate with `snowgate <folder> --aistudio`.
+2. Open a new prompt in https://aistudio.google.com.
+3. Click the Snowgate icon, then click **Load tools into this prompt**. This turns on **Function calling**, adds Snowgate's tools, and puts Snowgate's rules in **System instructions**. AI Studio does not allow **Grounding with Google Search** together with function calls, so the extension turns it off.
+4. Turn on **Answer function calls**. While it is on, the Snowgate icon in the toolbar shows ON.
+5. Write your request in AI Studio and click **Run**.
+
+When Gemini calls a tool, the extension gets the result from Snowgate and sends it to Gemini. Each call then shows only its function name.
+
+If a command needs your OK, the box of that call shows the command and the buttons **Allow** and **Deny**. Read the command. If you agree, click **Allow**. If you do not agree, click **Deny**, and Gemini gets a message that the command did not run.
+
+> **Warning:** Do not click **Allow** for a command that you do not understand. An approved command runs with your tokens and keys.
+
+While **Ask before changes** is on, a call that edits a file or runs a command shows the call in its box, with the buttons **Run … with Snowgate** and **Deny**. **Ask before changes** is on until you turn it off.
+
+> **Caution:** If you turn off **Ask before changes**, Snowgate does not ask before it edits a file or runs a command from the "Allowed" group. Use AI Studio only on a folder that you can restore, for example a folder in Git.
+
+> **Note:** The extension runs a call only after you click **Run** in that tab. A call in an old prompt, or in a tab that you reloaded, shows the button **Run … with Snowgate**.
+
+> **Note:** Sometimes Gemini's turn in AI Studio ends empty, because Gemini wrote a function call that AI Studio could not read. To try again, click **Rerun** on that turn, or send your request again.
+
+> **Note:** The extension reads AI Studio's page. If Google changes the page, the extension can stop working until a new release of Snowgate.
+
+To stop, turn off **Answer function calls** in the extension, or press Ctrl+C in the terminal.
+
 ## Use your own domain on Cloudflare
 
 Do this section only if your domain uses Cloudflare. Cloudflare then replaces ngrok, and your Gemini address is a hostname on your domain, for example `gemini.example.com`.
@@ -226,10 +268,13 @@ To delete all notes for all projects, delete the folder `~/.snowgate/projects/`.
 2. To remove all approvals, delete the file `~/.snowgate/state.json`. On Windows, the file is `%USERPROFILE%\.snowgate\state.json`. After that, you must connect Gemini again.
 3. To remove the app from Gemini, delete it in Gemini Developer Mode.
 4. To forget the saved domain or hostname, delete the file `~/.snowgate/config.json`. On Windows, the file is `%USERPROFILE%\.snowgate\config.json`.
+5. To make a new key for the AI Studio extension, delete the file `~/.snowgate/aistudio-key`. Snowgate makes a new key at the next start with `--aistudio`.
 
 ## Update Snowgate
 
-To get a newer version, run `snowgate update`. It downloads the newest release, checks it against the release's `SHA256SUMS`, and replaces the program. Each release also has a build-provenance attestation. To check an archive, run `gh attestation verify <archive> --repo snowfluke/snowgate`.
+To get a newer version, run `snowgate update`. It downloads the newest release, checks it against the release's `SHA256SUMS`, and replaces the program.
+
+To update the AI Studio extension, download the new `snowgate_extension.zip` and put its files in the folder that you loaded. Then open `brave://extensions` or `chrome://extensions` and click the reload icon on the Snowgate extension. If you do not click it, the browser can keep the old version. Each release also has a build-provenance attestation. To check an archive, run `gh attestation verify <archive> --repo snowfluke/snowgate`.
 
 ## If you have a problem
 

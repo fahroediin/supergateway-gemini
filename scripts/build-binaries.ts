@@ -2,6 +2,8 @@
 // archive that `snowgate update` and the README download, and writes
 // SHA256SUMS. Run: bun scripts/build-binaries.ts [os_arch ...]
 // With no arguments it builds every target. Output: dist-bin/.
+// It also packs the AI Studio browser extension, which is the same for every
+// system, so the release checks and attests it with the programs.
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -39,5 +41,13 @@ for (const t of TARGETS) {
   else execFileSync("tar", ["-czf", archive, "-C", dir, binaryName(t), "LICENSE"]);
   sums.push(`${crypto.createHash("sha256").update(fs.readFileSync(archive)).digest("hex")}  ${archiveName(t)}`);
 }
+// Only what the browser loads, folders included (icons/): the type-checking
+// files and the icon sources stay in the repository.
+const EXTENSION_ARCHIVE = "snowgate_extension.zip";
+const extensionArchive = path.join(out, EXTENSION_ARCHIVE);
+execFileSync("zip", ["-q", "-r", extensionArchive, ".", "-x", "tsconfig.json", "types.d.ts", "icons/*.svg"], { cwd: "extension" });
+execFileSync("zip", ["-q", "-j", extensionArchive, "LICENSE"]);
+sums.push(`${crypto.createHash("sha256").update(fs.readFileSync(extensionArchive)).digest("hex")}  ${EXTENSION_ARCHIVE}`);
+
 fs.writeFileSync(path.join(out, "SHA256SUMS"), `${sums.join("\n")}\n`);
 console.log(`Built ${sums.length} archives in ${out}`);

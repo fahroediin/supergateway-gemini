@@ -9,6 +9,8 @@ import { HOSTNAME } from "./args.ts";
 import type { TunnelChoice } from "../tunnel/tunnel.ts";
 
 export const CONFIG_PATH = path.join(os.homedir(), ".snowgate", "config.json");
+// Memory lives outside the project, so it never ends up in a commit.
+export const CONTEXT_DIR = path.join(os.homedir(), ".snowgate", "projects");
 
 export type SavedTunnel = { kind: "ngrok"; domain: string } | { kind: "cloudflare"; hostname: string };
 

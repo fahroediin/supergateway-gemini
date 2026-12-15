@@ -33,7 +33,8 @@ function countResults(server: McpServer, deps: SnowgateDeps): void {
   (server as unknown as { registerTool: typeof counted }).registerTool = counted;
 }
 
-function buildServer(deps: SnowgateDeps): McpServer {
+// Also used by the AI Studio endpoint, so both reach the same tools.
+export function buildServer(deps: SnowgateDeps): McpServer {
   const contextBlock = buildContextBlock({ folder: deps.folder, projectFile: findProjectFile(deps.folder), context: deps.context.get() });
   const server = new McpServer({ name: "snowgate", title: "Snowgate", version: VERSION }, { instructions: contextBlock });
   countResults(server, deps);

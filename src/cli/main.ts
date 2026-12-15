@@ -11,22 +11,21 @@ import { createApp } from "../app.ts";
 import { GeminiOAuthProvider } from "../oauth/provider.ts";
 import { StateFile } from "../oauth/stateFile.ts";
 import type { ApprovalNotice } from "../oauth/approvals.ts";
-import { CommandApprovals, formatApprovalNotice } from "../snowgate/commandApprovals.ts";
 import { ContextStore } from "../snowgate/context/store.ts";
 import { createMcpHandler } from "../snowgate/server.ts";
-import { ProcessManager } from "../snowgate/processes.ts";
-import { ReadBudget } from "../snowgate/readBudget.ts";
-import { GORTEX, Gortex } from "../snowgate/gortex.ts";
-import { findShell, locateGit, stopActiveCommands } from "../snowgate/shell.ts";
-import { findRg } from "../snowgate/tools/search.ts";
+import { findShell, locateGit } from "../snowgate/shell.ts";
 import { startCloudflare } from "../tunnel/cloudflare.ts";
 import { startNgrok } from "../tunnel/ngrok.ts";
 import type { Tunnel, TunnelChoice } from "../tunnel/tunnel.ts";
 import { parseCliArgs, USAGE } from "./args.ts";
-import { CONFIG_PATH, pickTunnel, savedTunnelLine, saveTunnel, setupDoneLine, type SavedTunnel } from "./config.ts";
+import { CONFIG_PATH, CONTEXT_DIR, pickTunnel, savedTunnelLine, saveTunnel, setupDoneLine, type SavedTunnel } from "./config.ts";
 import { preflight } from "./preflight.ts";
 import { runSetup } from "./setupCloudflare.ts";
 import { currentPlatform, runUpdate } from "./update.ts";
+import { runAiStudio } from "./runAiStudio.ts";
+import { onStopSignal } from "./signals.ts";
+import { important } from "./style.ts";
+import { createToolDeps, terminalLog } from "./toolDeps.ts";
 import { VERSION } from "../snowgate/version.ts";
 
 const PORT = 8000;
@@ -34,8 +33,6 @@ const PORT = 8000;
 // (with a code, not a signal) just before this process sees the Ctrl+C.
 const CTRL_C_GRACE_MS = 500;
 const STATE_PATH = path.join(os.homedir(), ".snowgate", "state.json");
-// Memory lives outside the project, so it never ends up in a commit.
-const CONTEXT_DIR = path.join(os.homedir(), ".snowgate", "projects");
 const CODE_HALVES = /^(\d{4})(\d{4})$/;
 
 function clock(date: Date): string {
@@ -46,7 +43,7 @@ function printNotice(n: ApprovalNotice): void {
   switch (n.kind) {
     case "code":
       console.log(`\n[${clock(n.createdAt)}] Gemini (${n.redirectHost}) asks to connect.`);
-      console.log(`  Approval code: ${n.code.replace(CODE_HALVES, "$1 $2")}`);
+      console.log(`  Approval code: ${important(n.code.replace(CODE_HALVES, "$1 $2"), "ketik kode ini di halaman yang dibuka Gemini")}`);
       console.log("  Type it only on the page that opened right after you clicked Next in Gemini.\n");
       return;
     case "wrong_code":
@@ -72,7 +69,7 @@ Snowgate is running.
 Folder: ${folder}
 
 Paste this URL into Gemini Developer Mode, under Create new, as the MCP Server URL:
-  ${new URL("/mcp", publicUrl).href}
+  ${important(new URL("/mcp", publicUrl).href, "salin URL ini ke Gemini")}
 Leave Client ID and Client secret empty.
 `);
   if (!hasStableUrl) {
@@ -143,6 +140,7 @@ async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (args.kind === "update") return update();
+  if (args.kind === "aistudio") return runAiStudio(args.folder);
 
   let picked: ReturnType<typeof pickTunnel>;
   try {
@@ -221,27 +219,12 @@ async function main(argv: string[]): Promise<number> {
       now: Date.now,
       onNotice: printNotice,
     });
-    const processes = new ProcessManager({ bash: shell.kind === "bash" ? shell.path : "", folder, now: Date.now });
-    // Commands and background processes run in their own process groups, so
-    // Ctrl+C does not reach them: stop them before the server.
-    stops.push(async () => {
-      stopActiveCommands();
-      await processes.stopAll();
-    });
-    const approvals = new CommandApprovals({ now: Date.now, onNotice: (n) => console.log(`\n${formatApprovalNotice(n)}\n`) });
-    const log = (line: string) => console.log(`  ${new Date().toTimeString().slice(0, 8)} ${line}`);
-    // Gortex indexes in the background; its tools appear in Gemini's next turn after it is ready.
-    const gortex = new Gortex(GORTEX, fs.realpathSync.native(folder));
-    stops.push(() => gortex.stop());
-    void gortex.start().then((state) => {
-      if (state.kind === "ready") log("Gortex is ready: Gemini can ask the code graph who calls what.");
-      else if (state.kind === "off" && state.reason !== "not installed" && state.reason !== "Snowgate stopped") log(`Gortex is off: ${state.reason}`);
-    });
+    const deps = createToolDeps({ folder, shell, context, stops, approvalPlace: "Gemini's card" });
     const app = createApp({
       publicUrl: tunnel.publicUrl,
       provider,
-      mcpHandler: createMcpHandler({ deps: { folder, log, now: Date.now, rg: findRg(), shell, approvals, processes, context, budget: new ReadBudget(Date.now), gortex } }),
-      log,
+      mcpHandler: createMcpHandler({ deps }),
+      log: terminalLog,
     });
     const server = await new Promise<Server>((resolve, reject) => {
       const s = app.listen(PORT, "127.0.0.1", () => resolve(s));
@@ -272,11 +255,7 @@ async function main(argv: string[]): Promise<number> {
       await stopAll();
       resolve(code);
     };
-    process.once("SIGINT", () => {
-      console.log("\nStopping.");
-      void shutdown(0);
-    });
-    process.once("SIGTERM", () => void shutdown(0));
+    onStopSignal(() => void shutdown(0));
     onChildFailure = () => {
       console.error(`\n${childFailure}`);
       console.error("Start Snowgate again. If this repeats, report it with the messages above.\n");

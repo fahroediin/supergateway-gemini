@@ -56,8 +56,12 @@ export class Gortex {
   readonly #command: GortexCommand;
   readonly #folder: string;
   #state: GortexState = { kind: "starting" };
-  // Snowgate stops the Gortex daemon on exit only when it started it.
-  #daemonWasRunning = true;
+  // Snowgate stops the Gortex daemon on exit only when it started it, so
+  // this is set only after its own daemon start finished.
+  #startedDaemon = false;
+  // A daemon start in progress: stop() waits for it, so a stop during start
+  // still stops the daemon that start was launching.
+  #launching: Promise<void> | undefined;
 
   constructor(command: GortexCommand, folder: string) {
     this.#command = command;
@@ -70,16 +74,25 @@ export class Gortex {
 
   // Never rejects: Snowgate works without Gortex, so a failure only turns it off.
   async start(): Promise<GortexState> {
+    let daemonRunning: boolean;
     try {
-      this.#daemonWasRunning = await this.#succeeds(["daemon", "status"]);
+      daemonRunning = await this.#succeeds(["daemon", "status"]);
     } catch (err) {
       const notInstalled = (err as NodeJS.ErrnoException).code === "ENOENT";
-      this.#state = { kind: "off", reason: notInstalled ? "not installed" : firstLine((err as Error).message) };
+      if (this.#state.kind === "starting") this.#state = { kind: "off", reason: notInstalled ? "not installed" : firstLine((err as Error).message) };
       return this.#state;
     }
     try {
+      // Snowgate stopped while Gortex was checking: start nothing more.
+      if (this.#state.kind !== "starting") return this.#state;
       // track --wait needs a running daemon.
-      if (!this.#daemonWasRunning) await run(this.#command.file, [...this.#command.args, "daemon", "start", "--detach"]);
+      if (!daemonRunning) {
+        this.#launching = run(this.#command.file, [...this.#command.args, "daemon", "start", "--detach"]).then(() => {
+          this.#startedDaemon = true;
+        });
+        await this.#launching;
+        if (this.#state.kind !== "starting") return this.#state;
+      }
       await this.#track();
       const transport = new StdioClientTransport({
         command: this.#command.file,
@@ -126,12 +139,22 @@ export class Gortex {
     return result as CallToolResult;
   }
 
+  // Rejects when the daemon that Snowgate started does not stop, so the caller
+  // can tell the person to stop it.
   async stop(): Promise<void> {
     const state = this.#state;
     this.#state = { kind: "off", reason: "Snowgate stopped" };
+    // The Gortex MCP process ends with Snowgate in any case; a failed close changes nothing.
     if (state.kind === "ready") await state.client.close().catch(() => undefined);
-    // A failed stop leaves only Gortex's own daemon running; Snowgate exits anyway.
-    if (!this.#daemonWasRunning) await run(this.#command.file, [...this.#command.args, "daemon", "stop"]).catch(() => undefined);
+    // start() reports a failed launch itself; here it only matters whether a daemon came up.
+    await this.#launching?.catch(() => undefined);
+    if (this.#startedDaemon) {
+      try {
+        await run(this.#command.file, [...this.#command.args, "daemon", "stop"]);
+      } catch (err) {
+        throw new Error(reasonOf(err));
+      }
+    }
   }
 
   async #track(): Promise<void> {

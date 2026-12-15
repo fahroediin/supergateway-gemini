@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Snowgate</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="head">
+      <img src="icons/icon-32.png" alt="" width="20" height="20" />
+      <h1>Snowgate</h1>
+      <span id="state" class="state" data-tone="idle">Checking</span>
+    </header>
+
+    <section id="folder" class="folder" hidden>
+      <p id="folderName" class="folder-name"></p>
+      <p id="folderPath" class="folder-path"></p>
+    </section>
+
+    <section id="setup" class="setup" hidden>
+      <p id="setupText"></p>
+      <code id="setupCommand" hidden>snowgate &lt;folder&gt; --aistudio</code>
+    </section>
+
+    <section id="controls" class="controls">
+      <div class="switch-row">
+        <span id="answerLabel">Answer function calls</span>
+        <button id="answer" class="switch" type="button" role="switch" aria-checked="false" aria-labelledby="answerLabel"><span class="knob"></span></button>
+      </div>
+      <div class="switch-row">
+        <span id="askLabel">Ask before changes</span>
+        <button id="ask" class="switch" type="button" role="switch" aria-checked="true" aria-labelledby="askLabel" aria-describedby="askHint"><span class="knob"></span></button>
+      </div>
+      <p id="askHint" class="hint">Edits and commands wait for your click in AI Studio.</p>
+      <button id="load" class="primary" type="button">Load tools into this prompt</button>
+      <p id="message" class="message" role="status"></p>
+    </section>
+
+    <details id="keyBox" class="key">
+      <summary>Key</summary>
+      <form id="keyForm" class="key-form">
+        <label for="key" class="visually-hidden">Key</label>
+        <input id="key" type="password" autocomplete="off" spellcheck="false" />
+        <button type="submit">Save</button>
+      </form>
+    </details>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

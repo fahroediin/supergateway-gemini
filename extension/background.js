@@ -1,0 +1,80 @@
+// @ts-check
+// The only part of the extension that talks to Snowgate. A page cannot reach
+// 127.0.0.1 (CORS and local-network rules); this service worker can, through
+// the manifest's host permission. Snowgate keeps each turn's result, so a
+// request sent again after Chrome stopped this worker does not run a tool twice.
+
+const SNOWGATE = "http://127.0.0.1:8001";
+
+async function key() {
+  const { snowgateKey } = await chrome.storage.local.get("snowgateKey");
+  return typeof snowgateKey === "string" ? snowgateKey : "";
+}
+
+/**
+ * @param {string} path
+ * @param {unknown} [body]
+ */
+async function snowgate(path, body) {
+  let res;
+  try {
+    res = await fetch(`${SNOWGATE}${path}`, {
+      method: body === undefined ? "GET" : "POST",
+      headers: { authorization: `Bearer ${await key()}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("Snowgate is not running. Start it with: snowgate <folder> --aistudio");
+  }
+  if (res.status === 401) throw new Error("The key is wrong. Paste the key that Snowgate printed when it started.");
+  if (!res.ok) throw new Error(`Snowgate answered ${res.status}. Its terminal shows why.`);
+  return res.json();
+}
+
+/**
+ * @param {any} msg
+ * @returns {Promise<unknown>}
+ */
+async function handle(msg) {
+  switch (msg?.type) {
+    case "status": {
+      const r = await snowgate("/aistudio/declarations");
+      return { folder: r.folder, tools: r.declarations.length };
+    }
+    case "declarations": {
+      const r = await snowgate("/aistudio/declarations");
+      return { declarations: r.declarations, changes: r.changes };
+    }
+    case "setup": {
+      const r = await snowgate("/aistudio/declarations");
+      return { declarations: r.declarations, changes: r.changes, instructions: r.instructions };
+    }
+    case "call":
+      return snowgate("/aistudio/call", { turnId: msg.turnId, name: msg.name, args: msg.args });
+    case "approve":
+      return snowgate("/aistudio/approve", { turnId: msg.turnId, command: msg.command });
+    default:
+      throw new Error(`Unknown message ${String(msg?.type)}`);
+  }
+}
+
+// The toolbar icon shows ON while answering is on, so the state is visible
+// without opening the popup.
+/** @param {unknown} on */
+function showBadge(on) {
+  void chrome.action.setBadgeText({ text: on === true ? "ON" : "" });
+}
+void chrome.action.setBadgeBackgroundColor({ color: "#8fd3ff" });
+void chrome.action.setBadgeTextColor({ color: "#0a0f17" });
+chrome.storage.local.get("snowgateOn").then(({ snowgateOn }) => showBadge(snowgateOn));
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && "snowgateOn" in changes) showBadge(changes.snowgateOn.newValue);
+});
+
+chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+  handle(msg).then(
+    (value) => reply({ ok: true, value }),
+    (err) => reply({ ok: false, error: err instanceof Error ? err.message : String(err) }),
+  );
+  return true; // answers asynchronously
+});

@@ -59,6 +59,12 @@ export class CommandApprovals {
     this.#onNotice(known ? { kind: "reminder", command, at } : { kind: "requested", command, reason, at });
   }
 
+  // Why a waiting command needs the person's OK, for AI Studio's Allow panel.
+  reasonFor(command: string): string | undefined {
+    this.#sweepExpired();
+    return this.#entries.get(command)?.reason;
+  }
+
   // Called by the approval tool, after the person allowed it in Gemini's
   // card. Every call renames the tool, whatever the outcome.
   take(command: string): TakeResult {
@@ -86,17 +92,20 @@ function clock(date: Date): string {
 // The terminal lines for a notice. The command is printed in full, never cut:
 // it may run with the full environment, and the person may want to check
 // exactly what Gemini's card approves. terminalSafe keeps it from hiding parts of itself.
-export function formatApprovalNotice(n: ApprovalNotice): string {
+// The place is where the person clicks Allow: the Gemini app or AI Studio.
+export type ApprovalPlace = "Gemini's card" | "AI Studio";
+
+export function formatApprovalNotice(n: ApprovalNotice, place: ApprovalPlace = "Gemini's card"): string {
   switch (n.kind) {
     case "requested":
       return [
         `[${clock(n.at)}] Gemini wants to run: ${terminalSafe(n.command)}`,
         `  Why it needs your OK: ${terminalSafe(n.reason)}`,
-        "  It runs only if you click Allow in Gemini's card.",
+        `  It runs only if you click Allow in ${place}.`,
       ].join("\n");
     case "reminder":
       return `[${clock(n.at)}] Gemini asks again to run: ${terminalSafe(n.command)}`;
     case "approved":
-      return `[${clock(n.at)}] Approved in Gemini's card, now running: ${terminalSafe(n.command)}`;
+      return `[${clock(n.at)}] Approved in ${place}, now running: ${terminalSafe(n.command)}`;
   }
 }

@@ -1,0 +1,146 @@
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import type { AddressInfo } from "node:net";
+import { createAiStudioApp } from "../../src/aistudio/app.ts";
+import { loadOrCreateKey } from "../../src/aistudio/key.ts";
+import { makeDeps, type TestDeps } from "../helpers/deps.ts";
+
+const EXTENSION = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
+let folder: string;
+let server: http.Server;
+let port: number;
+let key: string;
+let t: TestDeps;
+const logs: string[] = [];
+
+before(async () => {
+  folder = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "sgw-ais-")));
+  execFileSync("git", ["init", "-q"], { cwd: folder });
+  fs.writeFileSync(path.join(folder, "a.txt"), "hello\n");
+  key = loadOrCreateKey(path.join(fs.mkdtempSync(path.join(os.tmpdir(), "sgw-key-")), "aistudio-key"));
+  t = makeDeps(folder);
+  server = http.createServer();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  port = (server.address() as AddressInfo).port;
+  const app = createAiStudioApp({ deps: t.deps, key, port, log: (l) => logs.push(l) });
+  server.on("request", (req, res) => {
+    res.setHeader("connection", "close");
+    app(req, res);
+  });
+});
+
+after(async () => {
+  await t.deps.processes.stopAll();
+  await new Promise<void>((resolve) => {
+    server.closeAllConnections();
+    server.close(() => resolve());
+  });
+});
+
+type Reply = { status: number; body: Record<string, unknown> };
+
+// http.request, not fetch, so a test can send any Host and Origin.
+function request(method: string, route: string, opts: { body?: unknown; headers?: Record<string, string> } = {}): Promise<Reply> {
+  const payload = opts.body === undefined ? undefined : JSON.stringify(opts.body);
+  const headers: Record<string, string> = {
+    host: `127.0.0.1:${port}`,
+    authorization: `Bearer ${key}`,
+    origin: EXTENSION,
+    ...(payload ? { "content-type": "application/json" } : {}),
+    ...opts.headers,
+  };
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: "127.0.0.1", port, method, path: route, headers }, (res) => {
+      let text = "";
+      res.on("data", (c) => (text += c));
+      res.on("end", () => resolve({ status: res.statusCode ?? 0, body: JSON.parse(text) as Record<string, unknown> }));
+    });
+    req.on("error", reject);
+    req.end(payload);
+  });
+}
+
+test("the endpoint refuses a wrong key, a web page's origin and a rebinding host", async () => {
+  assert.equal((await request("GET", "/aistudio/declarations", { headers: { authorization: "Bearer wrong" } })).status, 401);
+  assert.equal((await request("GET", "/aistudio/declarations", { headers: { authorization: "" } })).status, 401);
+  assert.equal((await request("GET", "/aistudio/declarations", { headers: { origin: "https://evil.example" } })).status, 403);
+  assert.equal((await request("GET", "/aistudio/declarations", { headers: { host: `attacker.example:${port}` } })).status, 403);
+  assert.ok(logs.some((l) => l.includes("refused a request from https://evil.example")), logs.join("\n"));
+});
+
+test("declarations are Snowgate's tools in AI Studio's form, without the approval tool", async () => {
+  const r = await request("GET", "/aistudio/declarations");
+  assert.equal(r.status, 200);
+  assert.equal(r.body.folder, folder);
+  const declarations = r.body.declarations as Array<{ name: string; parameters: Record<string, unknown> }>;
+  const names = declarations.map((d) => d.name);
+  assert.ok(names.includes("read_file") && names.includes("run_command") && names.includes("project_map"), names.join(" "));
+  assert.ok(!names.some((n) => n.startsWith("approve_command_")), names.join(" "));
+  assert.ok(declarations.every((d) => d.parameters.type === "object" && !("$schema" in d.parameters)));
+  // The tools the extension can ask about: the ones that change things.
+  const changes = r.body.changes as string[];
+  for (const name of ["write_file", "edit_file", "run_command", "start_process"]) assert.ok(changes.includes(name), name);
+  for (const name of ["read_file", "run_readonly_command", "project_map", "get_context"]) assert.ok(!changes.includes(name), name);
+  assert.ok(declarations.every((d) => !("changes" in d)), "declarations stay as AI Studio accepts them");
+  // AI Studio has no MCP instructions, so they come along for System instructions.
+  const instructions = String(r.body.instructions);
+  assert.match(instructions, new RegExp(`You work in the folder ${folder.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}`));
+  assert.match(instructions, /## In Google AI Studio/);
+  assert.match(instructions, /Do not add a prefix such as snowgate__/);
+});
+
+test("a call answers with the tool's output, and a tool error as error", async () => {
+  const ok = await request("POST", "/aistudio/call", { body: { turnId: "turn-1", name: "read_file", args: { path: "a.txt" } } });
+  assert.equal(ok.body.kind, "answer");
+  assert.match((ok.body.response as { output: string }).output, /hello/);
+  const missing = await request("POST", "/aistudio/call", { body: { turnId: "turn-2", name: "read_file", args: { path: "nope.txt" } } });
+  assert.ok("error" in (missing.body.response as object));
+  assert.equal((await request("POST", "/aistudio/call", { body: { turnId: "turn-3", name: "read_file" } })).status, 400);
+});
+
+test("a command that needs approval waits, and runs once after approve", async () => {
+  const asked = await request("POST", "/aistudio/call", { body: { turnId: "turn-4", name: "run_command", args: { command: "ls .." } } });
+  assert.equal(asked.body.kind, "needs_approval");
+  assert.equal(asked.body.command, "ls ..");
+  // The guard's own words, to follow "It needs your OK because it …".
+  assert.match(String(asked.body.reason), /^uses a path outside the shared folder/);
+
+  const ran = await request("POST", "/aistudio/approve", { body: { turnId: "turn-4", command: "ls .." } });
+  assert.equal(ran.body.kind, "answer");
+  assert.match((ran.body.response as { output: string }).output, /^exit 0/);
+
+  // The same turn asked again gets the same result, without a second run.
+  const repeat = await request("POST", "/aistudio/approve", { body: { turnId: "turn-4", command: "ls .." } });
+  assert.deepEqual(repeat.body, ran.body);
+  // Another turn with the same command is not approved by that click.
+  const other = await request("POST", "/aistudio/approve", { body: { turnId: "turn-5", command: "ls .." } });
+  assert.match((other.body.response as { error: string }).error, /not waiting for approval/);
+});
+
+test("the approval tool cannot be called as an ordinary tool", async () => {
+  const r = await request("POST", "/aistudio/call", { body: { turnId: "turn-6", name: "approve_command_abc123", args: { command: "ls .." } } });
+  assert.match((r.body.response as { error: string }).error, /not available in AI Studio/);
+});
+
+test("the key is made once and kept", () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "sgw-key-")), "aistudio-key");
+  const first = loadOrCreateKey(file);
+  assert.equal(loadOrCreateKey(file), first);
+  assert.match(first, /^[A-Za-z0-9_-]{32}$/);
+  fs.writeFileSync(file, "short");
+  assert.throws(() => loadOrCreateKey(file), /does not hold a Snowgate key/);
+});
+
+test("a call asked twice for the same turn runs once, also while the first is still running", async () => {
+  const body = { turnId: "turn-7", name: "run_command", args: { command: "sleep 0.3; echo run >> runs.txt" } };
+  const [first, second] = await Promise.all([request("POST", "/aistudio/call", { body }), request("POST", "/aistudio/call", { body })]);
+  const third = await request("POST", "/aistudio/call", { body });
+  assert.deepEqual(second.body, first.body);
+  assert.deepEqual(third.body, first.body);
+  assert.equal(fs.readFileSync(path.join(folder, "runs.txt"), "utf8"), "run\n");
+});

@@ -3,12 +3,14 @@ import type { TunnelChoice } from "../tunnel/tunnel.ts";
 
 export type CliArgs =
   | { kind: "run"; folder: string; tunnel: TunnelChoice | "saved" }
+  | { kind: "aistudio"; folder: string }
   | { kind: "setup-cloudflare"; hostname: string }
   | { kind: "help" }
   | { kind: "version" }
   | { kind: "update" };
 
 export const USAGE = `Usage: snowgate <folder> [--domain <name>.ngrok-free.app | --cloudflare <hostname> | --random-url]
+       snowgate <folder> --aistudio
        snowgate setup-cloudflare <hostname>
        snowgate update
        snowgate --version
@@ -18,6 +20,7 @@ export const USAGE = `Usage: snowgate <folder> [--domain <name>.ngrok-free.app |
                      Snowgate saves it, so the next starts need only the folder.
   --cloudflare       A hostname on your own Cloudflare domain, instead of ngrok. Snowgate saves it too.
   --random-url       Uses a new random ngrok URL for this start. The saved domain stays.
+  --aistudio         Serves the Snowgate browser extension in Google AI Studio, on this computer only, without a tunnel.
   setup-cloudflare   Connects a hostname on your Cloudflare domain to this computer. Do this one time.
   update             Replaces this program with the newest release from GitHub.`;
 
@@ -46,6 +49,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
         domain: { type: "string" },
         cloudflare: { type: "string" },
         "random-url": { type: "boolean" },
+        aistudio: { type: "boolean" },
         help: { type: "boolean", short: "h" },
         version: { type: "boolean", short: "v" },
       },
@@ -70,7 +74,11 @@ export function parseCliArgs(argv: string[]): CliArgs {
 
   if (first === undefined) throw new Error(`Tell me which folder to share.\n\n${USAGE}`);
   if (rest.length > 0) throw new Error(`Give only one folder.\n\n${USAGE}`);
-  const { domain, cloudflare, "random-url": randomUrl } = parsed.values;
+  const { domain, cloudflare, "random-url": randomUrl, aistudio } = parsed.values;
+  if (aistudio) {
+    if (domain !== undefined || cloudflare !== undefined || randomUrl) throw new Error(`--aistudio needs no tunnel, so leave out --domain, --cloudflare and --random-url.\n\n${USAGE}`);
+    return { kind: "aistudio", folder: first };
+  }
   if ([domain !== undefined, cloudflare !== undefined, randomUrl === true].filter(Boolean).length > 1) {
     throw new Error(`Use only one of --domain, --cloudflare and --random-url.\n\n${USAGE}`);
   }

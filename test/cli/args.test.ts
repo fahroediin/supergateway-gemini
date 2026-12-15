@@ -84,3 +84,9 @@ test("two folders or an unknown option → error with the usage line", () => {
   assert.throws(() => parseCliArgs(["a", "b"]), (err: Error) => err.message.includes(USAGE));
   assert.throws(() => parseCliArgs(["a", "--port", "1"]), (err: Error) => err.message.includes(USAGE));
 });
+
+test("--aistudio serves the extension, and takes no tunnel flag", () => {
+  assert.deepEqual(parseCliArgs(["./x", "--aistudio"]), { kind: "aistudio", folder: "./x" });
+  assert.throws(() => parseCliArgs(["./x", "--aistudio", "--cloudflare", "gemini.example.com"]), (err: Error) => err.message.includes("needs no tunnel"));
+  assert.throws(() => parseCliArgs(["./x", "--aistudio", "--random-url"]), (err: Error) => err.message.includes("needs no tunnel"));
+});
