@@ -122,3 +122,11 @@ test("a bad config.json stops the start with a fix", { skip: UNIX_ONLY }, async 
   assert.match(output, /not valid JSON/);
   assert.match(output, /delete it/);
 });
+
+test("closing the terminal (SIGHUP) runs the same shutdown as Ctrl+C", { skip: UNIX_ONLY }, async () => {
+  // --aistudio starts no tunnel, so only Snowgate's own shutdown runs. Without
+  // a SIGHUP handler Node dies by the signal and has no exit code.
+  const run = await runCli("stays", 20_000, (pid) => process.kill(pid, "SIGHUP"), { args: ["--aistudio"] });
+  assert.equal(run.code, 0, run.output);
+  assert.match(run.output, /Snowgate is running for Google AI Studio/);
+});

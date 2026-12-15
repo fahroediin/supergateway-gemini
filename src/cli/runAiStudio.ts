@@ -11,6 +11,7 @@ import { ContextStore } from "../snowgate/context/store.ts";
 import { findShell, locateGit } from "../snowgate/shell.ts";
 import { CONTEXT_DIR } from "./config.ts";
 import { preflight } from "./preflight.ts";
+import { onStopSignal } from "./signals.ts";
 import { important } from "./style.ts";
 import { createToolDeps, terminalLog, type Stops } from "./toolDeps.ts";
 
@@ -84,11 +85,7 @@ export async function runAiStudio(folderArg: string): Promise<number> {
       await stopAll();
       resolve(0);
     };
-    process.once("SIGINT", () => {
-      console.log("\nStopping.");
-      void shutdown();
-    });
-    process.once("SIGTERM", () => void shutdown());
+    onStopSignal(() => void shutdown());
     // Printed only after the Ctrl+C handler exists.
     printRunning(folder, key);
   });

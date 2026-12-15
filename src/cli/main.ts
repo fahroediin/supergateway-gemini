@@ -23,6 +23,7 @@ import { preflight } from "./preflight.ts";
 import { runSetup } from "./setupCloudflare.ts";
 import { currentPlatform, runUpdate } from "./update.ts";
 import { runAiStudio } from "./runAiStudio.ts";
+import { onStopSignal } from "./signals.ts";
 import { important } from "./style.ts";
 import { createToolDeps, terminalLog } from "./toolDeps.ts";
 import { VERSION } from "../snowgate/version.ts";
@@ -254,11 +255,7 @@ async function main(argv: string[]): Promise<number> {
       await stopAll();
       resolve(code);
     };
-    process.once("SIGINT", () => {
-      console.log("\nStopping.");
-      void shutdown(0);
-    });
-    process.once("SIGTERM", () => void shutdown(0));
+    onStopSignal(() => void shutdown(0));
     onChildFailure = () => {
       console.error(`\n${childFailure}`);
       console.error("Start Snowgate again. If this repeats, report it with the messages above.\n");
