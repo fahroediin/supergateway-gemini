@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/banner/compositions/gemini.html"
+        ],
+        "createdAt": "2026-12-15T08:15:43.652Z",
+        "reason": "assistant decided: banner scenes replicate the real Gemini app and AI Studio chips, pills and the toolbar badge at their real tight insets"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/banner/compositions/aistudio.html"
+        ],
+        "createdAt": "2026-12-15T08:15:43.670Z",
+        "reason": "assistant decided: banner scenes replicate the real Gemini app and AI Studio chips, pills and the toolbar badge at their real tight insets"
+      }
+    ]
+  }
+}

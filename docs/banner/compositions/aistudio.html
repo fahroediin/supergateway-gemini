@@ -1,0 +1,125 @@
+<template>
+  <style>
+    #root {
+      position: absolute; inset: 0; background: #0a0f17; color: #e3e3e3;
+      font-family: "Inter", sans-serif; overflow: hidden;
+      --as-bg: #1b1b1b; --as-side: #202020; --as-line: #333; --as-dim: #9aa0a6; --as-box: #262626; --ice: #8fd3ff; --ok: #5fd38d;
+    }
+    #as-browser { position: absolute; top: 40px; bottom: 40px; left: 48px; right: 48px; background: var(--as-bg); border: 1px solid #2c2c2c; border-radius: 16px; overflow: hidden; }
+    .as-chrome { height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 16px; background: #141414; border-bottom: 1px solid #2c2c2c; }
+    .as-chrome i { width: 11px; height: 11px; border-radius: 50%; background: #3c3c3c; }
+    .as-url { flex: 1; margin-left: 10px; height: 28px; border-radius: 14px; background: #262626; color: #bdc1c6; font-size: 15px; display: flex; align-items: center; padding: 0 14px; }
+    #as-ext { position: relative; width: 26px; height: 26px; }
+    #as-ext img { width: 26px; height: 26px; border-radius: 6px; }
+    #as-badge { position: absolute; right: -10px; bottom: -6px; padding: 0 4px; border-radius: 4px; background: var(--ice); color: #0a0f17; font-size: 10px; font-weight: 700; line-height: 14px; }
+    #as-side { position: absolute; top: 44px; bottom: 0; left: 0; width: 210px; background: var(--as-side); border-right: 1px solid #2a2a2a; padding: 20px 14px; font-size: 16px; color: #c4c7c5; }
+    #as-side .brand { font-size: 18px; color: #e3e3e3; margin: 0 0 22px 8px; }
+    #as-side .item { padding: 9px 12px; border-radius: 999px; margin-bottom: 4px; }
+    #as-side .item.on { background: #333; color: #fff; }
+    #as-main { position: absolute; top: 44px; bottom: 0; left: 210px; right: 330px; }
+    #as-head { height: 58px; display: flex; align-items: baseline; gap: 14px; padding: 18px 28px 0; font-size: 21px; }
+    #as-head small { font-size: 14px; color: var(--as-dim); }
+    #as-viewport { position: absolute; top: 58px; left: 0; right: 0; bottom: 104px; overflow: hidden; }
+    .as-feed { position: absolute; top: 0; left: 0; right: 0; padding: 10px 28px 20px; display: flex; flex-direction: column; gap: 12px; }
+    .as-user { align-self: flex-end; max-width: 70%; background: #2f2f2f; border-radius: 18px; padding: 12px 18px; font-size: 19px; }
+    .as-row { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; border: 1px solid var(--as-line); border-radius: 12px; background: var(--as-box); font-size: 17px; }
+    .as-row em, .as-head-row em { font-style: italic; color: var(--as-dim); font-family: Georgia, serif; }
+    #as-box { border: 1px solid var(--as-line); border-radius: 12px; background: var(--as-box); }
+    .as-head-row { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; font-size: 17px; border-bottom: 1px solid var(--as-line); }
+    #as-args { padding: 12px 16px; font-family: "JetBrains Mono", monospace; font-size: 15px; line-height: 1.5; color: #d2d6db; white-space: pre; }
+    #as-panel { margin: 0 16px 16px; padding: 14px 16px; background: #111926; border: 1px solid #1f2a3a; border-radius: 10px; color: #e8eef5; }
+    #as-panel .ttl { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; }
+    #as-panel .ttl img { width: 18px; height: 18px; border-radius: 4px; }
+    #as-panel .why { margin: 6px 0 12px; font-size: 15px; color: #9fb0c3; }
+    .as-btns { display: flex; gap: 8px; }
+    .as-btn { padding: 8px 14px; border-radius: 8px; border: 1px solid #1f2a3a; background: #0a0f17; font-size: 15px; font-weight: 700; }
+    #as-run { background: var(--ice); border-color: var(--ice); color: #0a0f17; }
+    #as-reply { font-size: 19px; line-height: 1.45; padding: 4px 2px; }
+    #as-prompt { position: absolute; left: 28px; right: 28px; bottom: 20px; height: 70px; border-radius: 18px; background: #262626; border: 1px solid var(--as-line); padding: 10px 16px; font-size: 16px; color: var(--as-dim); }
+    .as-chips { display: flex; gap: 8px; margin-top: 8px; }
+    .as-chip { padding: 3px 10px; border-radius: 999px; background: #333; color: #c4c7c5; font-size: 14px; }
+    .as-chip.fc { background: #1e3a5f; color: #a8c7fa; }
+    .as-runbtn { position: absolute; right: 14px; bottom: 12px; padding: 6px 16px; border-radius: 999px; background: #333; color: #c4c7c5; font-size: 14px; }
+    #as-settings { position: absolute; top: 44px; bottom: 0; right: 0; width: 330px; border-left: 1px solid #2a2a2a; padding: 20px 20px; font-size: 15px; }
+    #as-settings h4 { margin: 0 0 14px; font-size: 16px; font-weight: 400; color: #c4c7c5; }
+    .as-card { border: 1px solid var(--as-line); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; }
+    .as-card b { display: block; font-size: 16px; font-weight: 400; color: #e3e3e3; margin-bottom: 4px; }
+    .as-card span { color: var(--as-dim); font-size: 13px; line-height: 1.4; }
+    .as-toggle { display: flex; align-items: center; justify-content: space-between; padding: 10px 2px; color: #e3e3e3; }
+    .as-sw { width: 38px; height: 22px; border-radius: 999px; background: #3c3c3c; position: relative; }
+    .as-sw::after { content: ""; position: absolute; top: 4px; left: 4px; width: 14px; height: 14px; border-radius: 50%; background: #8e918f; }
+    .as-sw.on { background: #e3e3e3; }
+    .as-sw.on::after { left: 20px; background: #1b1b1b; }
+  </style>
+  <div id="root" data-composition-id="aistudio" data-width="1600" data-height="800">
+    <div id="as-browser">
+      <div class="as-chrome" data-layout-ignore><i></i><i></i><i></i><div class="as-url">aistudio.google.com/prompts/new_chat</div><div id="as-ext"><img src="assets/icon.png" alt="" /><span id="as-badge">ON</span></div></div>
+      <div id="as-side" data-layout-ignore>
+        <div class="brand">AI Studio</div>
+        <div class="item on">Playground</div>
+        <div class="item">History</div>
+        <div class="item">Build</div>
+        <div class="item">Dashboard</div>
+      </div>
+      <div id="as-main">
+        <div id="as-head" data-layout-ignore>Playground<small>1,204 tokens</small></div>
+        <div id="as-viewport" data-layout-allow-overflow data-layout-allow-overlap>
+          <div id="as-feed-a" class="as-feed">
+            <div id="as-u1" class="as-user">Add a test for sum, then run it</div>
+            <div id="as-r1" class="as-row"><em>fx</em> read_file</div>
+            <div id="as-box">
+              <div class="as-head-row"><em>fx</em> write_file</div>
+              <div id="as-args">{ "path": "test/sum.test.js",
+  "content": "import { sum } from '../src/sum.js'; …" }</div>
+              <div id="as-panel">
+                <div class="ttl"><img src="assets/icon.png" alt="" />Gemini wants to run write_file</div>
+                <div class="why">This tool changes files or runs a command, and Ask before changes is on.</div>
+                <div class="as-btns"><div id="as-run" class="as-btn">Run write_file with Snowgate</div><div class="as-btn">Deny</div></div>
+              </div>
+            </div>
+          </div>
+          <div id="as-feed-b" class="as-feed">
+            <div class="as-user">Add a test for sum, then run it</div>
+            <div class="as-row"><em>fx</em> read_file</div>
+            <div class="as-row"><em>fx</em> write_file</div>
+            <div id="as-r2" class="as-row"><em>fx</em> run_command</div>
+            <div id="as-reply">Added <b>test/sum.test.js</b>. Both tests pass.</div>
+          </div>
+        </div>
+        <div id="as-prompt" data-layout-ignore>Start typing a prompt
+          <div class="as-chips"><span class="as-chip">Tools</span><span class="as-chip fc"><em>fx</em> Function calling</span></div>
+          <span class="as-runbtn">Run ⌘ ↵</span>
+        </div>
+      </div>
+      <div id="as-settings" data-layout-ignore>
+        <h4>Run settings</h4>
+        <div class="as-card"><b>Gemini</b><span>The model that answers in this prompt.</span></div>
+        <div class="as-card"><b>System instructions</b><span>## Snowgate rules<br />You work in the folder ~/demo on the user's computer, through Snowgate's tools.</span></div>
+        <div class="as-toggle">Function calling<div class="as-sw on"></div></div>
+        <div class="as-toggle">Grounding with Google Search<div class="as-sw"></div></div>
+        <div class="as-toggle">URL context<div class="as-sw"></div></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const items = ["#as-u1", "#as-r1", "#as-box", "#as-r2", "#as-reply"];
+    const show = (sel, at, y = 12) => tl.fromTo(sel, { opacity: 0, y }, { opacity: 1, y: 0, duration: 0.32, ease: "power3.out" }, at);
+    tl.set(items, { opacity: 0 }, 0);
+    tl.set("#as-feed-a", { opacity: 1 }, 0);
+    tl.set("#as-feed-b", { opacity: 0 }, 0);
+    tl.fromTo("#as-browser", { opacity: 0, scale: 0.98 }, { opacity: 1, scale: 1, duration: 0.4, ease: "power3.out" }, 0);
+    show("#as-u1", 0.4);
+    show("#as-r1", 0.9);
+    show("#as-box", 1.4, 16);
+    tl.fromTo("#as-run", { scale: 1 }, { scale: 1.06, duration: 0.2, ease: "power2.out" }, 2.7);
+    tl.to("#as-run", { scale: 1, duration: 0.2, ease: "power2.in" }, 2.9);
+    // Answered: the extension folds the box to its name, as it does in AI Studio.
+    tl.to("#as-feed-a", { opacity: 0, duration: 0.25, ease: "power2.in" }, 3.1);
+    tl.to("#as-feed-b", { opacity: 1, duration: 0.25, ease: "power2.out" }, 3.1);
+    show("#as-r2", 3.6);
+    show("#as-reply", 4.1);
+    tl.to("#as-browser", { opacity: 0, scale: 0.98, duration: 0.4, ease: "power2.in" }, 6.2);
+    window.__timelines["aistudio"] = tl;
+  </script>
+</template>

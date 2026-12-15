@@ -1,0 +1,29 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #0a0f17; font-family: "Inter", sans-serif; overflow: hidden; }
+    #out-wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding-left: 150px; }
+    #out-title { display: flex; align-items: center; gap: 36px; }
+    #out-icon { width: 128px; height: 128px; border-radius: 28px; }
+    #out-name { font-size: 140px; font-weight: 900; letter-spacing: -0.04em; color: #f2f6fa; }
+    #out-name span { color: #8fd3ff; }
+    #out-tag { font-size: 34px; color: #b9c6d4; margin-top: 10px; max-width: 1200px; line-height: 1.3; }
+    #out-os { font-family: "JetBrains Mono", monospace; font-size: 24px; color: #7d8a9a; margin-top: 34px; }
+  </style>
+  <div id="root" data-composition-id="outro" data-width="1600" data-height="800">
+    <div id="out-wrap">
+      <div id="out-title"><img id="out-icon" src="assets/icon.png" alt="" /><div id="out-name">Snow<span>gate</span></div></div>
+      <div id="out-tag">Let Gemini code in your folder, from the Gemini web app or Google AI Studio, with a guard on every command.</div>
+      <div id="out-os">macOS · Linux · Windows · one program · extension for Brave and Chrome</div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#out-icon", { opacity: 0, scale: 0.85 }, { opacity: 1, scale: 1, duration: 0.6, ease: "power4.out" }, 0.2);
+    tl.fromTo("#out-name", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.6, ease: "power4.out" }, 0.25);
+    tl.fromTo("#out-tag", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.6);
+    tl.fromTo("#out-os", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 1.0);
+    // Back to the background, so the GIF loops into the empty Gemini scene.
+    tl.fromTo("#out-wrap", { opacity: 1 }, { opacity: 0, duration: 0.4, ease: "power2.in" }, 5.0);
+    window.__timelines["outro"] = tl;
+  </script>
+</template>
