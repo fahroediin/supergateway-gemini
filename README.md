@@ -150,7 +150,7 @@ Do these steps for each prompt:
 1. Start Snowgate with `snowgate <folder> --aistudio`.
 2. Open a new prompt in https://aistudio.google.com.
 3. Click the Snowgate icon, then click **Load tools into this prompt**. This turns on **Function calling**, adds Snowgate's tools, and puts Snowgate's rules in **System instructions**. AI Studio does not allow **Grounding with Google Search** together with function calls, so the extension turns it off.
-4. Click **Start answering**.
+4. Turn on **Answer function calls**. While it is on, the Snowgate icon in the toolbar shows ON.
 5. Write your request in AI Studio and click **Run**.
 
 When Gemini calls a tool, the extension gets the result from Snowgate and sends it to Gemini. Each call then shows only its function name.
@@ -167,7 +167,7 @@ If a command needs your OK, the box of that call shows the command and the butto
 
 > **Note:** The extension reads AI Studio's page. If Google changes the page, the extension can stop working until a new release of Snowgate.
 
-To stop, click **Stop answering** in the extension, or press Ctrl+C in the terminal.
+To stop, turn off **Answer function calls** in the extension, or press Ctrl+C in the terminal.
 
 ## Use your own domain on Cloudflare
 

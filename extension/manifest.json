@@ -3,15 +3,49 @@
   "name": "Snowgate for AI Studio",
   "version": "0.4.0",
   "description": "Runs Snowgate's coding tools on your computer when Gemini calls them in Google AI Studio.",
-  "permissions": ["storage"],
-  "host_permissions": ["http://127.0.0.1:8001/*"],
-  "background": { "service_worker": "background.js" },
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:8001/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_scripts": [
     {
-      "matches": ["https://aistudio.google.com/*"],
-      "js": ["calls.js", "content.js"],
+      "matches": [
+        "https://aistudio.google.com/*"
+      ],
+      "js": [
+        "calls.js",
+        "content.js"
+      ],
       "run_at": "document_idle"
     }
   ],
-  "action": { "default_popup": "popup.html", "default_title": "Snowgate" }
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Snowgate",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "icons/icon-32.png"
+      ],
+      "matches": [
+        "https://aistudio.google.com/*"
+      ]
+    }
+  ]
 }

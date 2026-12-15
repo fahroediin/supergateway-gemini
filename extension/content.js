@@ -49,11 +49,17 @@ style.textContent = `
 ${ANSWERED_CALL} ${CALL_BOX} .mat-expansion-panel-content-wrapper { display: none !important; }
 ${ANSWERED_CALL} .turn-action-strip { display: none !important; }
 ${ANSWERED_CALL} .chat-turn-container { padding-top: 0 !important; padding-bottom: 4px !important; }
-.${PANEL} { margin: 8px 0 4px; padding: 12px; border: 1px solid #5f6368; border-radius: 8px; font: 14px/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
+.${PANEL} { margin: 8px 0 4px; padding: 12px; border: 1px solid #1f2a3a; border-radius: 10px; background: #111926; color: #e8eef5; font: 13px/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
 .${PANEL} p { margin: 0 0 8px; }
-.${PANEL} code { display: block; margin: 0 0 8px; padding: 8px; border-radius: 4px; background: rgba(127, 127, 127, 0.15); white-space: pre-wrap; }
-.${PANEL} button { min-width: 88px; margin: 0 8px 0 0; padding: 6px 12px; border-radius: 6px; border: 1px solid #5f6368; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.${PANEL} button.primary { background: #8ab4f8; border-color: #8ab4f8; color: #202124; }
+.${PANEL} .snowgate-title { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-weight: 600; }
+.${PANEL} .snowgate-title img { width: 16px; height: 16px; flex: none; }
+.${PANEL} code { display: block; margin: 0 0 8px; padding: 8px; border-radius: 6px; background: #0a0f17; color: #e8eef5; font: 12px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; }
+.${PANEL} .snowgate-why { color: #9fb0c3; }
+.${PANEL} .snowgate-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.${PANEL} button { min-width: 88px; min-height: 32px; padding: 6px 12px; border-radius: 8px; border: 1px solid #1f2a3a; background: #0a0f17; color: #e8eef5; font: 600 13px/1 system-ui, sans-serif; cursor: pointer; }
+.${PANEL} button.primary { background: #8fd3ff; border-color: #8fd3ff; color: #0a0f17; }
+.${PANEL} button:focus-visible { outline: 2px solid #8fd3ff; outline-offset: 2px; }
+@media (hover: hover) { .${PANEL} button:hover { border-color: #9fb0c3; } .${PANEL} button.primary:hover { background: #b3e2ff; border-color: #b3e2ff; } }
 `;
 document.head.append(style);
 
@@ -229,6 +235,18 @@ function button(label, onClick, primary = false) {
   return b;
 }
 
+// The panel's heading, with Snowgate's icon so the person knows who asks.
+/** @param {string} text */
+function title(text) {
+  const p = document.createElement("p");
+  p.className = "snowgate-title";
+  const icon = document.createElement("img");
+  icon.src = chrome.runtime.getURL("icons/icon-32.png");
+  icon.alt = "";
+  p.append(icon, text);
+  return p;
+}
+
 /** @param {string} text */
 function paragraph(text) {
   const p = document.createElement("p");
@@ -247,20 +265,26 @@ function render(id) {
 
   const panel = document.createElement("div");
   panel.className = PANEL;
+  const actions = document.createElement("div");
+  actions.className = "snowgate-actions";
   if (call.state === "waiting_click") {
-    if (call.error) panel.append(paragraph(call.error));
-    panel.append(
+    panel.append(title(call.error ? "Snowgate could not run this call" : "Snowgate is waiting for you"));
+    panel.append(paragraph(call.error ?? "This call was open before you clicked Run in this tab, so it runs only when you say so."));
+    actions.append(
       button(`Run ${call.name} with Snowgate`, () => {
         move(id, "click_run", { error: undefined });
         void run(id);
       }, true),
     );
+    panel.append(actions);
   } else {
     const command = call.command ?? "";
     const code = document.createElement("code");
     code.textContent = command;
-    panel.append(paragraph("Snowgate needs your OK to run this command:"), code, paragraph(`It needs your OK because it ${call.reason ?? "is not read-only"}.`));
-    panel.append(
+    const why = paragraph(`It needs your OK because it ${call.reason ?? "is not read-only"}.`);
+    why.className = "snowgate-why";
+    panel.append(title("Snowgate needs your OK to run this command"), code, why);
+    actions.append(
       button("Allow", async () => {
         move(id, "allow");
         try {
@@ -274,6 +298,7 @@ function render(id) {
         void deliver(id);
       }),
     );
+    panel.append(actions);
   }
   box.append(panel);
 }
@@ -422,6 +447,11 @@ async function fillSystemInstructions(text) {
 }
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+  // The popup asks whether the active tab is AI Studio with this script in it.
+  if (msg?.type === "ping") {
+    reply({ ok: true });
+    return false;
+  }
   if (msg?.type !== "load_tools") return false;
   loadTools().then(
     (result) => reply({ ok: true, value: result }),

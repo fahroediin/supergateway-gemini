@@ -24,12 +24,18 @@ declare global {
   const chrome: {
     runtime: {
       sendMessage(msg: unknown): Promise<any>;
+      getURL(path: string): string;
       onMessage: { addListener(fn: (msg: any, sender: unknown, reply: Reply) => boolean | void): void };
     };
     storage: {
       local: StorageArea;
       session: StorageArea;
       onChanged: { addListener(fn: (changes: Record<string, { newValue?: unknown }>, area: string) => void): void };
+    };
+    action: {
+      setBadgeText(details: { text: string }): Promise<void>;
+      setBadgeBackgroundColor(details: { color: string }): Promise<void>;
+      setBadgeTextColor(details: { color: string }): Promise<void>;
     };
     tabs: {
       query(q: { active: boolean; currentWindow: boolean }): Promise<Array<{ id?: number; url?: string }>>;

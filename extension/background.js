@@ -56,6 +56,19 @@ async function handle(msg) {
   }
 }
 
+// The toolbar icon shows ON while answering is on, so the state is visible
+// without opening the popup.
+/** @param {unknown} on */
+function showBadge(on) {
+  void chrome.action.setBadgeText({ text: on === true ? "ON" : "" });
+}
+void chrome.action.setBadgeBackgroundColor({ color: "#8fd3ff" });
+void chrome.action.setBadgeTextColor({ color: "#0a0f17" });
+chrome.storage.local.get("snowgateOn").then(({ snowgateOn }) => showBadge(snowgateOn));
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && "snowgateOn" in changes) showBadge(changes.snowgateOn.newValue);
+});
+
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   handle(msg).then(
     (value) => reply({ ok: true, value }),

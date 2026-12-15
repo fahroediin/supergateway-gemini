@@ -6,18 +6,40 @@
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <h1>Snowgate</h1>
-    <p id="status" role="status">Checking Snowgate…</p>
-    <label for="key">Key</label>
-    <div class="row">
-      <input id="key" type="password" autocomplete="off" spellcheck="false" />
-      <button id="save" type="button">Save</button>
-    </div>
-    <div class="actions">
-      <button id="load" type="button">Load tools into this prompt</button>
-      <button id="toggle" type="button">Start answering</button>
-    </div>
-    <p id="message" role="alert"></p>
+    <header class="head">
+      <img src="icons/icon-32.png" alt="" width="20" height="20" />
+      <h1>Snowgate</h1>
+      <span id="state" class="state" data-tone="idle">Checking</span>
+    </header>
+
+    <section id="folder" class="folder" hidden>
+      <p id="folderName" class="folder-name"></p>
+      <p id="folderPath" class="folder-path"></p>
+    </section>
+
+    <section id="setup" class="setup" hidden>
+      <p id="setupText"></p>
+      <code id="setupCommand" hidden>snowgate &lt;folder&gt; --aistudio</code>
+    </section>
+
+    <section id="controls" class="controls">
+      <div class="switch-row">
+        <span id="answerLabel">Answer function calls</span>
+        <button id="answer" class="switch" type="button" role="switch" aria-checked="false" aria-labelledby="answerLabel"><span class="knob"></span></button>
+      </div>
+      <button id="load" class="primary" type="button">Load tools into this prompt</button>
+      <p id="message" class="message" role="status"></p>
+    </section>
+
+    <details id="keyBox" class="key">
+      <summary>Key</summary>
+      <form id="keyForm" class="key-form">
+        <label for="key" class="visually-hidden">Key</label>
+        <input id="key" type="password" autocomplete="off" spellcheck="false" />
+        <button type="submit">Save</button>
+      </form>
+    </details>
+
     <script src="popup.js"></script>
   </body>
 </html>

@@ -41,12 +41,13 @@ for (const t of TARGETS) {
   else execFileSync("tar", ["-czf", archive, "-C", dir, binaryName(t), "LICENSE"]);
   sums.push(`${crypto.createHash("sha256").update(fs.readFileSync(archive)).digest("hex")}  ${archiveName(t)}`);
 }
-// Only what the browser loads: the type-checking files stay in the repository.
+// Only what the browser loads, folders included (icons/): the type-checking
+// files and the icon sources stay in the repository.
 const EXTENSION_ARCHIVE = "snowgate_extension.zip";
-const DEV_ONLY = new Set(["tsconfig.json", "types.d.ts"]);
-const extensionFiles = fs.readdirSync("extension").filter((f) => !DEV_ONLY.has(f)).map((f) => path.join("extension", f));
-execFileSync("zip", ["-q", "-j", path.join(out, EXTENSION_ARCHIVE), ...extensionFiles, "LICENSE"]);
-sums.push(`${crypto.createHash("sha256").update(fs.readFileSync(path.join(out, EXTENSION_ARCHIVE))).digest("hex")}  ${EXTENSION_ARCHIVE}`);
+const extensionArchive = path.join(out, EXTENSION_ARCHIVE);
+execFileSync("zip", ["-q", "-r", extensionArchive, ".", "-x", "tsconfig.json", "types.d.ts", "icons/*.svg"], { cwd: "extension" });
+execFileSync("zip", ["-q", "-j", extensionArchive, "LICENSE"]);
+sums.push(`${crypto.createHash("sha256").update(fs.readFileSync(extensionArchive)).digest("hex")}  ${EXTENSION_ARCHIVE}`);
 
 fs.writeFileSync(path.join(out, "SHA256SUMS"), `${sums.join("\n")}\n`);
 console.log(`Built ${sums.length} archives in ${out}`);

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Snowgate: a gate arch with a snowflake in its opening, in the README banner's palette. -->
+  <rect width="128" height="128" rx="28" fill="#0a0f17"/>
+  <path d="M34 104V62a30 30 0 0 1 60 0v42" fill="none" stroke="#8fd3ff" stroke-width="11" stroke-linecap="round"/>
+  <g stroke="#e8eef5" stroke-width="6" stroke-linecap="round" transform="translate(64 76)">
+    <path d="M0-17V17M-14.7-8.5L14.7 8.5M-14.7 8.5L14.7-8.5"/>
+    <path d="M-5-13L0-8L5-13M-5 13L0 8L5 13" fill="none"/>
+  </g>
+</svg>
