@@ -159,7 +159,9 @@ If a command needs your OK, the box of that call shows the command and the butto
 
 > **Warning:** Do not click **Allow** for a command that you do not understand. An approved command runs with your tokens and keys.
 
-> **Note:** A call that was open before you clicked **Start answering** shows the button **Run … with Snowgate**. The extension does not run that call until you click the button.
+> **Caution:** In AI Studio, Snowgate does not ask before it edits a file or runs a command from the "Allowed" group. In the Gemini app, a card asks first, unless you clicked **Always allow**. Use AI Studio only on a folder that you can restore, for example a folder in Git.
+
+> **Note:** The extension runs a call only after you click **Run** in that tab. A call in an old prompt, or in a tab that you reloaded, shows the button **Run … with Snowgate**.
 
 > **Note:** The extension reads AI Studio's page. If Google changes the page, the extension can stop working until a new release of Snowgate.
 
