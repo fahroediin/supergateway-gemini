@@ -8,12 +8,22 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprot
 const args = process.argv.slice(2);
 const record = (line: string) => fs.appendFileSync(process.env.FAKE_GORTEX_LOG!, `${line}\n`);
 
-if (args[0] === "daemon" && args[1] === "status") process.exit(process.env.FAKE_GORTEX_DAEMON === "running" ? 0 : 1);
+// FAKE_GORTEX_STATUS_MS and FAKE_GORTEX_START_MS slow a step down, so a test
+// can stop Snowgate in the middle of it.
+const pause = (ms: string | undefined) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Number(ms ?? 0));
+
+if (args[0] === "daemon" && args[1] === "status") {
+  record("daemon status");
+  pause(process.env.FAKE_GORTEX_STATUS_MS);
+  process.exit(process.env.FAKE_GORTEX_DAEMON === "running" ? 0 : 1);
+}
 if (args[0] === "daemon" && args[1] === "stop") {
   record("daemon stop");
   process.exit(0);
 }
 if (args[0] === "daemon" && args[1] === "start") {
+  record("daemon start begun");
+  pause(process.env.FAKE_GORTEX_START_MS);
   record("daemon start");
   process.exit(0);
 }

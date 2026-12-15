@@ -28,7 +28,9 @@ export function createToolDeps(opts: { folder: string; shell: ShellInfo; context
   const approvals = new CommandApprovals({ now: Date.now, onNotice: (n) => console.log(`\n${formatApprovalNotice(n, opts.approvalPlace)}\n`) });
   // Gortex indexes in the background; its tools appear in the next turn after it is ready.
   const gortex = new Gortex(GORTEX, folder);
-  stops.push(() => gortex.stop());
+  stops.push(() =>
+    gortex.stop().catch((err: unknown) => terminalLog(`The Gortex daemon did not stop (${(err as Error).message}). To stop it, run: gortex daemon stop`)),
+  );
   void gortex.start().then((state) => {
     if (state.kind === "ready") terminalLog("Gortex is ready: Gemini can ask the code graph who calls what.");
     else if (state.kind === "off" && state.reason !== "not installed" && state.reason !== "Snowgate stopped") terminalLog(`Gortex is off: ${state.reason}`);
