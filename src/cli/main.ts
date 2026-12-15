@@ -23,6 +23,7 @@ import { preflight } from "./preflight.ts";
 import { runSetup } from "./setupCloudflare.ts";
 import { currentPlatform, runUpdate } from "./update.ts";
 import { runAiStudio } from "./runAiStudio.ts";
+import { important } from "./style.ts";
 import { createToolDeps, terminalLog } from "./toolDeps.ts";
 import { VERSION } from "../snowgate/version.ts";
 
@@ -41,7 +42,7 @@ function printNotice(n: ApprovalNotice): void {
   switch (n.kind) {
     case "code":
       console.log(`\n[${clock(n.createdAt)}] Gemini (${n.redirectHost}) asks to connect.`);
-      console.log(`  Approval code: ${n.code.replace(CODE_HALVES, "$1 $2")}`);
+      console.log(`  Approval code: ${important(n.code.replace(CODE_HALVES, "$1 $2"), "ketik kode ini di halaman yang dibuka Gemini")}`);
       console.log("  Type it only on the page that opened right after you clicked Next in Gemini.\n");
       return;
     case "wrong_code":
@@ -67,7 +68,7 @@ Snowgate is running.
 Folder: ${folder}
 
 Paste this URL into Gemini Developer Mode, under Create new, as the MCP Server URL:
-  ${new URL("/mcp", publicUrl).href}
+  ${important(new URL("/mcp", publicUrl).href, "salin URL ini ke Gemini")}
 Leave Client ID and Client secret empty.
 `);
   if (!hasStableUrl) {

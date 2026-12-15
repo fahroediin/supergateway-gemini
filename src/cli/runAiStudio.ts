@@ -11,6 +11,7 @@ import { ContextStore } from "../snowgate/context/store.ts";
 import { findShell, locateGit } from "../snowgate/shell.ts";
 import { CONTEXT_DIR } from "./config.ts";
 import { preflight } from "./preflight.ts";
+import { important } from "./style.ts";
 import { createToolDeps, terminalLog, type Stops } from "./toolDeps.ts";
 
 // Not 8000, so the Gemini app's Snowgate can run at the same time. The
@@ -24,7 +25,7 @@ Snowgate is running for Google AI Studio.
 Folder: ${folder}
 
 Paste this key into the Snowgate extension, under Key:
-  ${key}
+  ${important(key, "tempel kunci ini di ekstensi Snowgate")}
 Then open a prompt in aistudio.google.com, and click Load tools and Start in the extension.
 
 Press Ctrl+C to stop. The extension then loses access until you start again.
