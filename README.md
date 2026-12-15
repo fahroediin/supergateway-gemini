@@ -268,7 +268,9 @@ To delete all notes for all projects, delete the folder `~/.snowgate/projects/`.
 
 ## Update Snowgate
 
-To get a newer version, run `snowgate update`. It downloads the newest release, checks it against the release's `SHA256SUMS`, and replaces the program. Each release also has a build-provenance attestation. To check an archive, run `gh attestation verify <archive> --repo snowfluke/snowgate`.
+To get a newer version, run `snowgate update`. It downloads the newest release, checks it against the release's `SHA256SUMS`, and replaces the program.
+
+To update the AI Studio extension, download the new `snowgate_extension.zip` and put its files in the folder that you loaded. Then open `brave://extensions` or `chrome://extensions` and click the reload icon on the Snowgate extension. If you do not click it, the browser can keep the old version. Each release also has a build-provenance attestation. To check an archive, run `gh attestation verify <archive> --repo snowfluke/snowgate`.
 
 ## If you have a problem
 
