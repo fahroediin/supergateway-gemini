@@ -89,7 +89,8 @@ function tunnelProblems(tunnel: TunnelChoice): Array<Problem | undefined> {
   return [checkNgrokAuthtoken({ env: process.env.NGROK_AUTHTOKEN, configText: readNgrokConfig() })];
 }
 
-export async function preflight(folder: string, port: number, tunnel: TunnelChoice, shell: ShellInfo): Promise<Problem[]> {
-  const problems = [checkNode(process.version), checkShell(shell, fs.existsSync), ...tunnelProblems(tunnel), await checkFolder(folder), await checkPort(port)];
+// No tunnel: --aistudio serves this computer only.
+export async function preflight(folder: string, port: number, tunnel: TunnelChoice | undefined, shell: ShellInfo): Promise<Problem[]> {
+  const problems = [checkNode(process.version), checkShell(shell, fs.existsSync), ...(tunnel ? tunnelProblems(tunnel) : []), await checkFolder(folder), await checkPort(port)];
   return problems.filter((p): p is Problem => p !== undefined);
 }

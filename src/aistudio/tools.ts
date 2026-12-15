@@ -1,0 +1,84 @@
+// Snowgate's tools for Google AI Studio, through the same MCP server that
+// Gemini's /mcp uses, connected in memory. AI Studio wants Gemini function
+// declarations and plain JSON answers, so this file translates both ways.
+//
+// Approval differs from the Gemini app: AI Studio's declarations are fixed
+// once loaded, and the approval tool gets a new name after every call, so it
+// is never declared. The extension asks the person instead, and calls
+// approve() after a real click.
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import type { SnowgateDeps } from "../snowgate/deps.ts";
+import { buildServer } from "../snowgate/server.ts";
+import { VERSION } from "../snowgate/version.ts";
+
+const APPROVAL_TOOL = /^approve_command_/;
+const NEEDS_APPROVAL = /^NEEDS APPROVAL: ([^\n]*)/;
+// Tools whose result can ask for approval; their command is in args.command.
+const ASKS_APPROVAL = new Set(["run_command", "start_process"]);
+
+export type Declaration = { name: string; description: string; parameters: Record<string, unknown> };
+
+// What the extension pastes into AI Studio's "Enter a function response" field.
+export type FunctionResponse = { output: string } | { error: string };
+
+export type CallOutcome =
+  | { kind: "answer"; response: FunctionResponse }
+  | { kind: "needs_approval"; command: string; reason: string };
+
+type ToolResult = { isError?: boolean; content: Array<{ type: string; text?: string }> };
+
+async function withClient<T>(deps: SnowgateDeps, use: (client: Client) => Promise<T>): Promise<T> {
+  const server = buildServer(deps);
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: "snowgate-aistudio", version: VERSION });
+  await server.connect(serverSide);
+  await client.connect(clientSide);
+  try {
+    return await use(client);
+  } finally {
+    await client.close();
+    await server.close();
+  }
+}
+
+function toResponse(result: ToolResult): FunctionResponse {
+  const text = result.content.map((c) => (c.type === "text" ? (c.text ?? "") : `[${c.type} content left out]`)).join("\n");
+  return result.isError ? { error: text } : { output: text };
+}
+
+export async function listDeclarations(deps: SnowgateDeps): Promise<Declaration[]> {
+  return withClient(deps, async (client) => {
+    const { tools } = await client.listTools();
+    return tools
+      .filter((tool) => !APPROVAL_TOOL.test(tool.name))
+      .map((tool) => {
+        // AI Studio refuses $schema in a declaration.
+        const { $schema: _schema, ...parameters } = tool.inputSchema as Record<string, unknown>;
+        return { name: tool.name, description: tool.description ?? "", parameters };
+      });
+  });
+}
+
+export async function callTool(deps: SnowgateDeps, name: string, args: Record<string, unknown>): Promise<CallOutcome> {
+  if (APPROVAL_TOOL.test(name)) {
+    return { kind: "answer", response: { error: `${name} is not available in AI Studio. The person allows commands in AI Studio itself.` } };
+  }
+  return withClient(deps, async (client) => {
+    const result = (await client.callTool({ name, arguments: args })) as ToolResult;
+    const response = toResponse(result);
+    const asked = "error" in response && ASKS_APPROVAL.has(name) ? NEEDS_APPROVAL.exec(response.error) : null;
+    if (asked && typeof args.command === "string") return { kind: "needs_approval", command: args.command, reason: asked[1] ?? "" };
+    return { kind: "answer", response };
+  });
+}
+
+// Runs a command the person allowed with a click in AI Studio.
+export async function approve(deps: SnowgateDeps, command: string): Promise<FunctionResponse> {
+  return withClient(deps, async (client) => {
+    const { tools } = await client.listTools();
+    const tool = tools.find((t) => APPROVAL_TOOL.test(t.name));
+    if (!tool) throw new Error("Snowgate has no approval tool");
+    return toResponse((await client.callTool({ name: tool.name, arguments: { command } })) as ToolResult);
+  });
+}
