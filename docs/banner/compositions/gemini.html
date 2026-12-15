@@ -1,0 +1,112 @@
+<template>
+  <style>
+    #root {
+      position: absolute; inset: 0; background: #0a0f17; color: #e3e3e3;
+      font-family: "Inter", sans-serif; overflow: hidden;
+      --ok: #5fd38d; --bad: #ff7a70; --warn: #f2b544; --line: #1f2a3a; --gm-bg: #131314; --gm-bubble: #2a2b2d; --gm-chip: #1e1f20; --gm-dim: #9aa0a6; --gm-blue: #a8c7fa;
+    }
+    #gm-browser { position: absolute; top: 40px; bottom: 40px; left: 48px; width: 880px; background: var(--gm-bg); border: 1px solid #2a2b2d; border-radius: 16px; overflow: hidden; }
+    .gm-chrome { height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 16px; background: #1f1f1f; border-bottom: 1px solid #2a2b2d; }
+    .gm-chrome i { width: 11px; height: 11px; border-radius: 50%; background: #3c3c3c; }
+    .gm-url { flex: 1; margin-left: 10px; height: 28px; border-radius: 14px; background: #2b2b2b; color: #bdc1c6; font-size: 15px; display: flex; align-items: center; padding: 0 14px; }
+    #gm-rail { position: absolute; top: 44px; bottom: 0; left: 0; width: 64px; border-right: 1px solid #1e1f20; display: flex; flex-direction: column; align-items: center; gap: 22px; padding-top: 22px; }
+    #gm-rail span { width: 22px; height: 3px; border-radius: 2px; background: #5f6368; box-shadow: 0 7px 0 #5f6368, 0 -7px 0 #5f6368; }
+    #gm-rail b { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #5f6368; }
+    #gm-head { position: absolute; top: 44px; left: 64px; right: 0; height: 58px; display: flex; align-items: center; padding: 0 24px; font-size: 22px; color: #e3e3e3; }
+    #gm-head small { margin-left: 10px; font-size: 15px; color: var(--gm-dim); }
+    #gm-viewport { position: absolute; top: 102px; left: 64px; right: 0; bottom: 92px; overflow: hidden; }
+    #gm-feed { padding: 8px 36px 24px; display: flex; flex-direction: column; gap: 18px; }
+    .gm-user { align-self: flex-end; max-width: 74%; background: var(--gm-bubble); border-radius: 22px; padding: 13px 20px; font-size: 22px; line-height: 1.35; }
+    .gm-user b { font-weight: 700; }
+    .gm-model { display: flex; gap: 14px; align-items: flex-start; font-size: 22px; line-height: 1.45; }
+    .gm-spark { flex: none; width: 26px; height: 26px; margin-top: 2px; }
+    .gm-tools { display: flex; flex-direction: column; gap: 9px; }
+    .gm-tool { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 18px; color: var(--gm-dim); }
+    .gm-tool code { font-family: "JetBrains Mono", monospace; font-size: 17px; color: #d2d6db; background: var(--gm-chip); border: 1px solid #333537; border-radius: 8px; padding: 4px 10px; }
+    .gm-pill { font-family: "JetBrains Mono", monospace; font-size: 16px; border-radius: 999px; padding: 3px 10px; }
+    .gm-pill.ok { color: var(--ok); background: rgba(95, 211, 141, 0.12); }
+    .gm-pill.bad { color: var(--bad); background: rgba(255, 122, 112, 0.12); }
+    .gm-diff { font-family: "JetBrains Mono", monospace; font-size: 17px; }
+    .gm-diff .m { color: var(--bad); } .gm-diff .p { color: var(--ok); }
+    #gm-card { margin-left: 40px; background: #1e1f20; border: 1px solid #333537; border-radius: 20px; padding: 18px 22px; }
+    #gm-card .q { font-size: 21px; margin: 0 0 14px; }
+    #gm-card .q b { font-weight: 700; }
+    .gm-btns { display: flex; gap: 10px; justify-content: flex-end; }
+    .gm-btn { font-size: 17px; border-radius: 999px; padding: 9px 18px; color: var(--gm-blue); border: 1px solid #444746; }
+    #gm-allow { background: var(--gm-blue); color: #062e6f; border-color: var(--gm-blue); }
+    #gm-input { position: absolute; left: 100px; right: 36px; bottom: 22px; height: 56px; border-radius: 28px; background: var(--gm-chip); border: 1px solid #333537; display: flex; align-items: center; padding: 0 22px; font-size: 19px; color: var(--gm-dim); }
+    #gm-term { position: absolute; top: 40px; bottom: 40px; left: 952px; right: 48px; background: #0d131d; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+    .gm-tbar { height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 18px; border-bottom: 1px solid var(--line); font-size: 17px; color: #7d8a9a; }
+    .gm-tbar b { color: #e8eef5; }
+    #gm-lines { padding: 18px 20px; font-family: "JetBrains Mono", monospace; font-size: 16px; line-height: 1.65; color: #9fb0c3; }
+    #gm-lines .ok { color: var(--ok); } #gm-lines .bad { color: var(--bad); } #gm-lines .t { color: #727e8d; }
+    .gm-warn { margin-top: 8px; border-left: 3px solid var(--warn); padding: 4px 0 4px 12px; color: #f4d79b; }
+    .gm-warn b { color: var(--warn); }
+    #gm-run { color: var(--ok); margin-top: 6px; }
+  </style>
+  <div id="root" data-composition-id="gemini" data-width="1600" data-height="800">
+    <div id="gm-browser">
+      <div class="gm-chrome" data-layout-ignore><i></i><i></i><i></i><div class="gm-url">gemini.google.com/app</div></div>
+      <div id="gm-rail"><span></span><b></b></div>
+      <div id="gm-head" data-layout-ignore>Gemini<small>with the Snowgate app</small></div>
+      <div id="gm-viewport" data-layout-allow-overflow><div id="gm-feed">
+        <div id="gm-u1" class="gm-user"><b>Snowgate</b> run the tests and fix the first failure</div>
+        <div class="gm-model">
+          <svg class="gm-spark" viewBox="0 0 24 24"><path d="M12 1c.6 5.6 4.4 9.4 11 11-6.6 1.6-10.4 5.4-11 11-.6-5.6-4.4-9.4-11-11 6.6-1.6 10.4-5.4 11-11z" fill="#a8c7fa"/></svg>
+          <div class="gm-tools">
+            <div id="gm-t1" class="gm-tool"><code>read_file src/sum.js</code></div>
+            <div id="gm-t2" class="gm-tool"><code>run_command npm test</code><span class="gm-pill bad">exit 1 · 1 failing</span></div>
+            <div id="gm-t3" class="gm-tool"><code>edit_file src/sum.js</code><span class="gm-diff"><span class="m">- a - b</span>&nbsp;<span class="p">+ a + b</span></span></div>
+            <div id="gm-t4" class="gm-tool"><code>run_command npm test</code><span class="gm-pill ok">exit 0 · 1 passing</span></div>
+            <div id="gm-r1">Fixed: <b>sum</b> subtracted instead of adding. The tests pass.</div>
+          </div>
+        </div>
+        <div id="gm-u2" class="gm-user"><b>Snowgate</b> push it</div>
+        <div id="gm-card">
+          <div class="q">Let Gemini use <b>approve command 3f9a1c</b> from Snowgate?</div>
+          <div class="gm-btns"><div class="gm-btn">Don't allow</div><div class="gm-btn">Always allow</div><div id="gm-allow" class="gm-btn">Allow once</div></div>
+        </div>
+      </div></div>
+      <div id="gm-input" data-layout-ignore>Ask Gemini</div>
+    </div>
+    <div id="gm-term">
+      <div class="gm-tbar" data-layout-ignore><b>snowgate</b> ~/demo</div>
+      <div id="gm-lines">
+        <div>Snowgate is running.</div>
+        <div id="gm-l1"><span class="t">›</span> read_file src/sum.js <span class="ok">→ ok</span></div>
+        <div id="gm-l2"><span class="t">›</span> run_command npm test <span class="bad">→ exit 1</span></div>
+        <div id="gm-l3"><span class="t">›</span> edit_file src/sum.js <span class="ok">→ ok</span></div>
+        <div id="gm-l4"><span class="t">›</span> run_command npm test <span class="ok">→ exit 0</span></div>
+        <div id="gm-l5"><span class="t">›</span> sudo ls <span class="bad">→ BLOCKED</span></div>
+        <div id="gm-l6" class="gm-warn"><b>Gemini wants to run:</b><br />git push origin main<br />Why: pushes to a remote repository</div>
+        <div id="gm-run">Approved in Gemini's card:<br />running git push origin main</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    const items = ["#gm-u1", "#gm-t1", "#gm-t2", "#gm-t3", "#gm-t4", "#gm-r1", "#gm-u2", "#gm-card", "#gm-l1", "#gm-l2", "#gm-l3", "#gm-l4", "#gm-l5", "#gm-l6", "#gm-run"];
+    const show = (sel, at, y = 12) => tl.fromTo(sel, { opacity: 0, y }, { opacity: 1, y: 0, duration: 0.32, ease: "power3.out" }, at);
+    tl.set(items, { opacity: 0 }, 0);
+    tl.set("#gm-feed", { y: 0 }, 0);
+    show("#gm-u1", 0.3);
+    show("#gm-t1", 1.0); show("#gm-l1", 1.05, 0);
+    show("#gm-t2", 1.6); show("#gm-l2", 1.65, 0);
+    show("#gm-t3", 2.2); show("#gm-l3", 2.25, 0);
+    show("#gm-t4", 2.8); show("#gm-l4", 2.85, 0);
+    show("#gm-r1", 3.3);
+    show("#gm-l5", 3.7, 0);
+    // Scroll just enough for the approval card, measured from the layout.
+    const viewport = document.querySelector("#gm-viewport");
+    const card = document.querySelector("#gm-card");
+    const shift = Math.max(0, card.offsetTop + card.offsetHeight + 20 - viewport.clientHeight);
+    tl.fromTo("#gm-feed", { y: 0 }, { y: -shift, duration: 0.5, ease: "power2.inOut" }, 4.0);
+    show("#gm-u2", 4.2);
+    show("#gm-card", 4.7, 18); show("#gm-l6", 4.75, 0);
+    tl.fromTo("#gm-allow", { scale: 1 }, { scale: 1.08, duration: 0.2, ease: "power2.out" }, 5.8);
+    tl.to("#gm-allow", { scale: 1, duration: 0.2, ease: "power2.in" }, 6.0);
+    show("#gm-run", 6.2, 0);
+    tl.fromTo(["#gm-browser", "#gm-term"], { opacity: 1 }, { opacity: 0, duration: 0.4, ease: "power2.in" }, 7.4);
+    window.__timelines["gemini"] = tl;
+  </script>
+</template>

@@ -1,12 +1,14 @@
 # Snowgate
 
-![Gemini fixes a failing test through Snowgate, then asks for approval before a git push](docs/banner.gif)
+![In the Gemini web app, Gemini fixes a failing test through Snowgate and asks before a git push. In Google AI Studio, the Snowgate extension asks before Gemini writes a new test file](docs/banner.gif)
 
 [![Latest release](https://img.shields.io/github/v/release/snowfluke/snowgate)](https://github.com/snowfluke/snowgate/releases/latest) [![Tests](https://github.com/snowfluke/snowgate/actions/workflows/test.yml/badge.svg)](https://github.com/snowfluke/snowgate/actions/workflows/test.yml) [![License: MIT](https://img.shields.io/github/license/snowfluke/snowgate)](LICENSE) ![macOS, Linux, Windows](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-informational)
 
 Snowgate lets the Gemini web app work in one folder on your computer. Gemini can read, search, edit, and create files in the folder. Gemini can also run commands there, for example to build and test a project. Snowgate checks each command before it runs, and some commands run only after you approve them in Gemini.
 
 Snowgate uses [ngrok](https://ngrok.com), or your own domain on Cloudflare, to give Gemini a public HTTPS address. Gemini gets access only after you approve it with a code that your terminal shows.
+
+Snowgate also works in Google AI Studio, through the Snowgate browser extension for Brave or Chrome. There, Snowgate runs on your computer only and needs no tunnel. See [Use Snowgate in Google AI Studio](#use-snowgate-in-google-ai-studio).
 
 > **Warning:** Snowgate is a safety net, not a sandbox. A script that Gemini writes and runs can do anything that you can do on your computer. Read what Gemini wants to run before you allow it.
 
@@ -43,6 +45,8 @@ Expand-Archive snowgate.zip -DestinationPath "$env:LOCALAPPDATA\Programs\snowgat
    Next time, `snowgate ~/Documents/my-project` is enough. Snowgate keeps the domain.
 3. [Connect Gemini](#connect-gemini-to-snowgate): open https://gemini.google.com/devmode and click **Create new**. Paste the URL that the terminal shows, then type the 8-digit code from the terminal on the page that opens.
 4. In a Gemini chat, type `@Snowgate run the tests and fix the first failure`.
+
+To use Google AI Studio instead, start Snowgate with `snowgate ~/Documents/my-project --aistudio` and [install the extension](#use-snowgate-in-google-ai-studio). You do not need ngrok for this.
 
 ## What you need
 
