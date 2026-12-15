@@ -149,7 +149,7 @@ Do these steps for each prompt:
 
 1. Start Snowgate with `snowgate <folder> --aistudio`.
 2. Open a new prompt in https://aistudio.google.com.
-3. Click the Snowgate icon, then click **Load tools into this prompt**. This turns on **Function calling** and adds Snowgate's tools.
+3. Click the Snowgate icon, then click **Load tools into this prompt**. This turns on **Function calling**, adds Snowgate's tools, and puts Snowgate's rules in **System instructions**. AI Studio does not allow **Grounding with Google Search** together with function calls, so the extension turns it off.
 4. Click **Start answering**.
 5. Write your request in AI Studio and click **Run**.
 
@@ -162,6 +162,8 @@ If a command needs your OK, the box of that call shows the command and the butto
 > **Caution:** In AI Studio, Snowgate does not ask before it edits a file or runs a command from the "Allowed" group. In the Gemini app, a card asks first, unless you clicked **Always allow**. Use AI Studio only on a folder that you can restore, for example a folder in Git.
 
 > **Note:** The extension runs a call only after you click **Run** in that tab. A call in an old prompt, or in a tab that you reloaded, shows the button **Run … with Snowgate**.
+
+> **Note:** Sometimes Gemini's turn in AI Studio ends empty, because Gemini wrote a function call that AI Studio could not read. To try again, click **Rerun** on that turn, or send your request again.
 
 > **Note:** The extension reads AI Studio's page. If Google changes the page, the extension can stop working until a new release of Snowgate.
 

@@ -11,7 +11,7 @@ import express from "express";
 import { z } from "zod";
 import type { SnowgateDeps } from "../snowgate/deps.ts";
 import { OnceByTurn } from "./onceByTurn.ts";
-import { approve, callTool, listDeclarations, type CallOutcome } from "./tools.ts";
+import { approve, callTool, listDeclarations, systemInstructions, type CallOutcome } from "./tools.ts";
 
 const MAX_BODY = "20mb";
 const BEARER = /^Bearer (\S+)$/;
@@ -58,7 +58,8 @@ export function createAiStudioApp(opts: { deps: SnowgateDeps; key: string; port:
 
   app.get("/aistudio/declarations", async (_req, res, next) => {
     try {
-      res.json({ folder: deps.folder, declarations: await listDeclarations(deps) });
+      const [declarations, instructions] = await Promise.all([listDeclarations(deps), systemInstructions(deps)]);
+      res.json({ folder: deps.folder, declarations, instructions });
     } catch (err) {
       next(err);
     }

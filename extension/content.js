@@ -132,6 +132,24 @@ const sentAt = new Map();
 // Studio, not just slow to update, so the kept answer is pasted again.
 const RESEND_AFTER_MS = 3000;
 
+/** @returns {string} */
+function runButtonText() {
+  return document.querySelector(RUN_BUTTON)?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+}
+
+// While Gemini's turn is still streaming, the Run button reads
+// "progress_activity Stop" (an icon name, then Stop). Answers wait until it
+// ends, so every call of that turn is on the page before any Send. No stall
+// was traced to an early Send: the ones seen live were malformed calls.
+const MODEL_BUSY = /\bStop\b/;
+const SETTLE_MS = 500;
+const BUSY_WAIT_MS = 120_000;
+
+async function untilModelIdle() {
+  for (let waited = 0; waited < BUSY_WAIT_MS && MODEL_BUSY.test(runButtonText()); waited += 200) await wait(200);
+  await wait(SETTLE_MS);
+}
+
 /**
  * @param {string} id
  * @returns {Promise<void>}
@@ -145,6 +163,7 @@ async function deliver(id) {
   if (!field || !send) return; // answered already
   delivering.add(id);
   try {
+    await untilModelIdle();
     if (field.value !== call.response) {
       field.value = call.response;
       field.dispatchEvent(new Event("input", { bubbles: true }));
@@ -322,19 +341,56 @@ async function waitFor(find, missing) {
   throw new Error(missing);
 }
 
-// Turns on the Function calling switch and puts Snowgate's tools in its
-// declarations editor, as a person would in the Run settings panel.
+const SWITCH = (/** @type {string} */ label) => `button[role="switch"][aria-label="${label}"]`;
+
+// Prepares the open prompt as a person would in the Run settings panel:
+// Function calling on, with Snowgate's declarations, and Snowgate's rules as
+// System instructions, because AI Studio has no channel for an MCP server's
+// instructions. AI Studio refuses Function calling while Grounding with Google
+// Search is on (checked live on 2026-12-15), so that is turned off first.
+/** @returns {Promise<{ tools: number, turnedOff: string[] }>} */
 async function loadTools() {
-  const declarations = await ask({ type: "declarations" });
+  const { declarations, instructions } = await ask({ type: "setup" });
   toolNames = new Set(declarations.map((/** @type {{ name: string }} */ d) => d.name));
-  const text = JSON.stringify(declarations, null, 2);
-  const toggle = await waitFor(() => document.querySelector('button[role="switch"][aria-label="Function calling"]'), "Open the Run settings panel in AI Studio, then try again.");
-  if (toggle.getAttribute("aria-checked") !== "true") /** @type {HTMLElement} */ (toggle).click();
-  const edit = await waitFor(() => document.querySelector('button[aria-label="Edit function declarations"]:not([aria-disabled="true"])'), "AI Studio did not turn on Function calling.");
+  /** @type {string[]} */
+  const turnedOff = [];
+  if (document.querySelector(SWITCH("Grounding with Google Search"))?.getAttribute("aria-checked") === "true") {
+    await setSwitch("Grounding with Google Search", false);
+    turnedOff.push("Grounding with Google Search");
+  }
+  await setSwitch("Function calling", true);
+  await fillDeclarations(JSON.stringify(declarations, null, 2));
+  await fillSystemInstructions(instructions);
+  return { tools: declarations.length, turnedOff };
+}
+
+// Clicks a Run settings switch and waits until AI Studio shows the new state;
+// a click right after another switch changed is sometimes ignored.
+/**
+ * @param {string} label
+ * @param {boolean} on
+ */
+async function setSwitch(label, on) {
+  const want = String(on);
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const toggle = await waitFor(() => /** @type {HTMLElement | null} */ (document.querySelector(SWITCH(label))), "Open the Run settings panel in AI Studio, then try again.");
+    if (toggle.getAttribute("aria-checked") === want) return;
+    await wait(300);
+    toggle.click();
+    for (let waited = 0; waited < 1500; waited += 100) {
+      if (document.querySelector(SWITCH(label))?.getAttribute("aria-checked") === want) return;
+      await wait(100);
+    }
+  }
+  throw new Error(`AI Studio did not turn ${on ? "on" : "off"} ${label}. Change it in Run settings, then try again.`);
+}
+
+/** @param {string} text */
+async function fillDeclarations(text) {
+  const edit = await waitFor(() => document.querySelector('button[aria-label="Edit function declarations"]:not([aria-disabled="true"])'), "AI Studio has no Edit button for function declarations here.");
   /** @type {HTMLElement} */ (edit).click();
   const dialog = await waitFor(() => document.querySelector("mat-dialog-container"), "The function declarations window did not open.");
-  const codeTab = [...dialog.querySelectorAll("button")].find((b) => b.textContent?.trim().endsWith("Code Editor"));
-  codeTab?.click();
+  [...dialog.querySelectorAll("button")].find((b) => b.textContent?.trim().endsWith("Code Editor"))?.click();
   // The editor is in the page but has no size until the Code Editor tab shows it.
   const editor = await waitFor(() => {
     const area = dialog.querySelector("textarea");
@@ -346,13 +402,29 @@ async function loadTools() {
   if (editor.value !== text) throw new Error("AI Studio did not take the tools. Try again.");
   save.click();
   await waitFor(() => (document.contains(dialog) ? null : true), "AI Studio did not save the tools.");
-  return declarations.length;
+}
+
+// The System instructions window saves as it changes, and closes with its own button.
+/** @param {string} text */
+async function fillSystemInstructions(text) {
+  const open = await waitFor(() => document.querySelector('button[aria-label="System instructions"]'), "AI Studio has no System instructions here.");
+  /** @type {HTMLElement} */ (open).click();
+  const dialog = await waitFor(() => document.querySelector("mat-dialog-container"), "The System instructions window did not open.");
+  const area = await waitFor(() => /** @type {HTMLTextAreaElement | null} */ (dialog.querySelector('textarea[aria-label="System instructions"]')), "The System instructions window has no text field.");
+  area.value = text;
+  area.dispatchEvent(new Event("input", { bubbles: true }));
+  await wait(500);
+  /** @type {HTMLElement | null} */ (dialog.querySelector('button[aria-label="Close panel"]'))?.click();
+  await waitFor(() => (document.contains(dialog) ? null : true), "The System instructions window did not close.");
+  const firstLine = text.split("\n")[0] ?? "";
+  const shown = document.querySelector('button[aria-label="System instructions"]')?.textContent ?? "";
+  if (!shown.includes(firstLine)) throw new Error("AI Studio did not keep the System instructions. Try again.");
 }
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   if (msg?.type !== "load_tools") return false;
   loadTools().then(
-    (count) => reply({ ok: true, value: count }),
+    (result) => reply({ ok: true, value: result }),
     (err) => reply({ ok: false, error: err instanceof Error ? err.message : String(err) }),
   );
   return true;

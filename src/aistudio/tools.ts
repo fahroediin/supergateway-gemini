@@ -60,6 +60,25 @@ export async function listDeclarations(deps: SnowgateDeps): Promise<Declaration[
   });
 }
 
+// AI Studio has no channel for an MCP server's instructions, so the extension
+// puts them in the prompt's System instructions. The added part replaces what
+// the Gemini app does through cards and MCP.
+const AI_STUDIO_NOTES = [
+  "## In Google AI Studio",
+  "- Snowgate's tools are the functions declared in this prompt. Use them to read and change the folder; you have access to it.",
+  // Seen live: Gemini called snowgate__run_readonly_command, which AI Studio refused as a malformed call.
+  "- Call each function by its exact declared name, such as get_context or read_file. Do not add a prefix such as snowgate__.",
+  "- A command that needs approval waits until the user clicks Allow or Deny in the page. You then get its result, or a message that it did not run.",
+].join("\n");
+
+export async function systemInstructions(deps: SnowgateDeps): Promise<string> {
+  return withClient(deps, async (client) => {
+    const instructions = client.getInstructions();
+    if (!instructions) throw new Error("Snowgate's MCP server gave no instructions");
+    return `${instructions}\n\n${AI_STUDIO_NOTES}`;
+  });
+}
+
 export async function callTool(deps: SnowgateDeps, name: string, args: Record<string, unknown>): Promise<CallOutcome> {
   if (APPROVAL_TOOL.test(name)) {
     return { kind: "answer", response: { error: `${name} is not available in AI Studio. The person allows commands in AI Studio itself.` } };

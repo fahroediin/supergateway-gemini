@@ -82,6 +82,11 @@ test("declarations are Snowgate's tools in AI Studio's form, without the approva
   assert.ok(names.includes("read_file") && names.includes("run_command") && names.includes("project_map"), names.join(" "));
   assert.ok(!names.some((n) => n.startsWith("approve_command_")), names.join(" "));
   assert.ok(declarations.every((d) => d.parameters.type === "object" && !("$schema" in d.parameters)));
+  // AI Studio has no MCP instructions, so they come along for System instructions.
+  const instructions = String(r.body.instructions);
+  assert.match(instructions, new RegExp(`You work in the folder ${folder.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}`));
+  assert.match(instructions, /## In Google AI Studio/);
+  assert.match(instructions, /Do not add a prefix such as snowgate__/);
 });
 
 test("a call answers with the tool's output, and a tool error as error", async () => {

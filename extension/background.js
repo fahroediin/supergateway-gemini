@@ -43,6 +43,10 @@ async function handle(msg) {
     }
     case "declarations":
       return (await snowgate("/aistudio/declarations")).declarations;
+    case "setup": {
+      const r = await snowgate("/aistudio/declarations");
+      return { declarations: r.declarations, instructions: r.instructions };
+    }
     case "call":
       return snowgate("/aistudio/call", { turnId: msg.turnId, name: msg.name, args: msg.args });
     case "approve":

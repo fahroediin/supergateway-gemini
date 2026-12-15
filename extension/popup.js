@@ -56,11 +56,12 @@ loadButton.addEventListener("click", async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (tab?.id === undefined) return show("Open a prompt in aistudio.google.com first.");
   try {
-    const count = await chrome.tabs.sendMessage(tab.id, { type: "load_tools" }).then((reply) => {
+    const { tools, turnedOff } = await chrome.tabs.sendMessage(tab.id, { type: "load_tools" }).then((reply) => {
       if (!reply?.ok) throw new Error(reply?.error ?? "AI Studio did not answer.");
       return reply.value;
     });
-    message.textContent = `Loaded ${count} tools into this prompt.`;
+    const off = turnedOff.length > 0 ? ` It turned off ${turnedOff.join(" and ")}, because AI Studio does not allow it with Function calling.` : "";
+    message.textContent = `Snowgate loaded ${tools} tools and its instructions into this prompt.${off}`;
   } catch (err) {
     // No content script means the tab is not AI Studio, or it was open before the extension.
     show(err instanceof Error && err.message.includes("Receiving end does not exist") ? "Open a prompt in aistudio.google.com, or reload its tab, then try again." : err);
