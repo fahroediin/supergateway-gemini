@@ -78,11 +78,9 @@ export async function fileOutline(folder: string, rel: string, full: string): Pr
 }
 
 export async function buildProjectMap(folder: string, base: string): Promise<string> {
-  // A tracked symlink can lead outside the folder; read_file refuses those, so the map skips them.
   const listed = await listProjectFiles(folder, base);
   const note = partialNote(listed);
-  const files = listed.files.filter((f) => locate(folder, path.join(folder, f)).inside).sort();
-  if (files.length === 0) return note || "No files here.";
+  const files = listed.files.sort();
   const byDir = new Map<string, string[]>();
   for (const f of files) {
     const dir = path.posix.dirname(f);
@@ -91,25 +89,38 @@ export async function buildProjectMap(folder: string, base: string): Promise<str
   const out: string[] = [];
   let length = 0;
   let shownFiles = 0;
+  let skipped = 0;
   let full = false;
   for (const [dir, list] of byDir) {
-    const header = `${dir === "." ? "./" : `${dir}/`}  (${list.length} ${list.length === 1 ? "file" : "files"})`;
-    if (length + header.length > MAP_MAX_CHARS) break;
-    out.push(header);
-    length += header.length + 1;
+    const header = (count: number) => `${dir === "." ? "./" : `${dir}/`}  (${count} ${count === 1 ? "file" : "files"})`;
+    const headerLength = header(list.length).length;
+    if (length + headerLength > MAP_MAX_CHARS) break;
+    length += headerLength + 1;
+    const lines: string[] = [];
+    let skippedHere = 0;
     for (const f of list) {
+      // A tracked symlink can lead outside the folder; read_file refuses those, so the map skips them.
+      // Checked here, not for the whole list: each check reads the disk and blocks the process.
+      if (!locate(folder, path.join(folder, f)).inside) {
+        skippedHere++;
+        continue;
+      }
       const line = await fileLine(folder, f);
       if (length + line.length > MAP_MAX_CHARS) {
         full = true;
         break;
       }
-      out.push(line);
+      lines.push(line);
       length += line.length + 1;
       shownFiles++;
     }
+    skipped += skippedHere;
+    if (lines.length > 0) out.push(header(list.length - skippedHere), ...lines);
     if (full) break;
   }
-  if (shownFiles < files.length) out.push(`(${files.length - shownFiles} more files; call project_map with a path to see one folder)`);
+  const notShown = files.length - shownFiles - skipped;
+  if (notShown === 0 && out.length === 0) return note || "No files here.";
+  if (notShown > 0) out.push(`(${notShown} more files; call project_map with a path to see one folder)`);
   if (note) out.push(note);
   return out.join("\n");
 }
