@@ -125,3 +125,21 @@ test("the walk outside git stops at its time limit and says so, inside git too",
   execFileSync("git", ["init", "-q"], { cwd: plain });
   assert.deepEqual(await listProjectFiles(plain, plain), { kind: "complete", files: ["a/f.txt", "b/f.txt"] });
 });
+
+test("grep without ripgrep stops reading files at its time limit and says so", async () => {
+  const folder = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "sgw-grepjs-")));
+  for (let i = 0; i < 40; i++) fs.writeFileSync(path.join(folder, `f${String(i).padStart(2, "0")}.txt`), "needle\n");
+  // Each reading of the clock is one second later, so the 20-second limit runs out partway.
+  let clock = 0;
+  const app = await startTestApp({ mcpHandler: createMcpHandler({ deps: makeDeps(folder, { now: () => (clock += 1000) }).deps }) });
+  const { client } = await connectMcp(app);
+  try {
+    const out = textOf((await client.callTool({ name: "grep", arguments: { pattern: "needle", max_results: 100 } })) as ToolResult);
+    const found = out.match(/^f\d+\.txt:1: needle$/gm)?.length ?? 0;
+    assert.ok(found > 0 && found < 40, `${found} files searched`);
+    assert.match(out, new RegExp(`The search stopped after ${found} of 40 files, because the folder is too large to search in time`));
+  } finally {
+    await client.close();
+    await app.close();
+  }
+});

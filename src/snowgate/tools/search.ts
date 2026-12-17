@@ -182,7 +182,14 @@ async function grepWithJs(deps: SnowgateDeps, base: string, input: GrepInput): P
   const files = list.files.filter((f) => !fileGlob || fileGlob.test(f)).sort();
   const context = input.context ?? 0;
   const out: GrepLine[] = [];
+  // Reading every file of a large folder takes longer than Gemini waits, so
+  // the reading gets its own limit after the walk's: together they stay under
+  // the ~60 s. ripgrep needs none, because it is far faster (PR #18).
+  const deadline = deps.now() + LIST_TIME_LIMIT_MS;
+  let searched = 0;
   for (const file of files) {
+    if (deps.now() >= deadline) break;
+    searched++;
     const full = path.join(deps.folder, file);
     // A tracked symlink can lead outside the folder; read_file refuses those, so grep does too.
     if (!locate(deps.folder, full).inside) continue;
@@ -199,7 +206,11 @@ async function grepWithJs(deps: SnowgateDeps, base: string, input: GrepInput): P
     });
     for (const i of [...keep.keys()].sort((a, b) => a - b)) out.push({ file, line: i + 1, match: keep.get(i)!, text: lines[i]! });
   }
-  return { lines: out, note: partialNote(list) };
+  const stopped =
+    searched < files.length
+      ? `(The search stopped after ${searched} of ${files.length} files, because the folder is too large to search in time. Give a smaller path or a glob.)`
+      : "";
+  return { lines: out, note: [partialNote(list), stopped].filter(Boolean).join("\n") };
 }
 
 async function grepTool(deps: SnowgateDeps, input: GrepInput): Promise<CallToolResult> {
