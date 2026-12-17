@@ -1,4 +1,4 @@
-import { after, before, test } from "node:test";
+import { after, before, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -55,6 +55,47 @@ test("buildProjectMap groups files by folder with sizes and exports, and leaves 
   assert.match(map, /^src\/  \(1 file\)\n  main\.ts  \d+ B  main$/m);
   assert.doesNotMatch(map, /dist\.js/);
   assert.doesNotMatch(map, /TOPSECRET|leak\.ts/);
+});
+
+// Each location check reads the disk and blocks the whole process, so a folder
+// with 100,000 files would stop every Gemini account for more than a minute.
+test("buildProjectMap checks the location of only the files it shows", async () => {
+  const folder = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "sgw-big-")));
+  const total = 3000;
+  for (let i = 0; i < total; i++) {
+    const dir = path.join(folder, `d${String(Math.floor(i / 100)).padStart(2, "0")}`);
+    if (i % 100 === 0) fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, `file${i}.txt`), "");
+  }
+  const realpath = mock.method(fs.realpathSync, "native");
+  let map: string;
+  try {
+    map = await buildProjectMap(folder, folder);
+  } finally {
+    realpath.mock.restore();
+  }
+  const shown = map.match(/^  file\d+\.txt/gm)!.length;
+  assert.ok(shown > 100 && shown < total, `${shown} files shown`);
+  assert.match(map, new RegExp(`^\\(${total - shown} more files; call project_map with a path`, "m"));
+  // One check is two realpath calls: the folder and the file. The last file is checked, then does not fit.
+  assert.ok(realpath.mock.callCount() <= 2 * (shown + 1), `${realpath.mock.callCount()} realpath calls for ${shown} files`);
+});
+
+test("buildProjectMap leaves a link that leads outside the folder out of the counts", async (t) => {
+  const folder = makeProject();
+  const outside = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "sgw-out-")), "secret.ts");
+  fs.writeFileSync(outside, "export const TOPSECRET = 1;\n");
+  fs.mkdirSync(path.join(folder, "only-links"));
+  try {
+    fs.symlinkSync(outside, path.join(folder, "src", "leak.ts"));
+    fs.symlinkSync(outside, path.join(folder, "only-links", "leak.ts"));
+  } catch {
+    t.skip("this computer does not allow symlinks");
+    return;
+  }
+  const map = await buildProjectMap(folder, folder);
+  assert.match(map, /^src\/  \(1 file\)\n  main\.ts/m);
+  assert.doesNotMatch(map, /leak|only-links|more files/);
 });
 
 test("ReadBudget counts only the last two minutes", () => {
