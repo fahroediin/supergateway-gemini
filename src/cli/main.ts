@@ -151,7 +151,7 @@ async function main(argv: string[]): Promise<number> {
     console.log(SPEAK_USAGE);
     return 0;
   }
-  if (args.kind === "receiver") return runReceiver();
+  if (args.kind === "receiver") return runReceiver(args.folder);
   if (args.kind === "speak_dialog") return runSpeak(args);
   if (args.kind === "speak") {
     if (args.text !== undefined) return runSpeak({ ...args, text: args.text });

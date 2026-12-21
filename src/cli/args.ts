@@ -18,7 +18,7 @@ export type CliArgs =
   | { kind: "speak"; text: string | undefined; out: string | undefined; voice: string | undefined; style: string | undefined }
   | { kind: "speak_dialog"; script: string; out: string | undefined }
   | { kind: "speak_help" }
-  | { kind: "receiver" }
+  | { kind: "receiver"; folder: string | undefined }
   | { kind: "setup-cloudflare"; hostname: string }
   | { kind: "help" }
   | { kind: "version" }
@@ -28,7 +28,7 @@ export const USAGE = `Usage: snowgate <folder> [--domain <name>.ngrok-free.app |
        snowgate <folder> --port <number> [--domain <name>.ngrok-free.app]
        snowgate <folder> --aistudio
        snowgate speak
-       snowgate receiver
+       snowgate receiver [<folder>]
        snowgate setup-cloudflare <hostname>
        snowgate update
        snowgate --version
@@ -44,7 +44,8 @@ export const USAGE = `Usage: snowgate <folder> [--domain <name>.ngrok-free.app |
   --aistudio         Serves the Snowgate browser extension in Google AI Studio, on this computer only, without a tunnel.
   speak              Makes speech files in this folder with Google AI Studio and the browser extension. It asks what
                      to say. Scripts and coding agents: see snowgate speak --help.
-  receiver           Stays open and saves in this folder the clips that snowgate speak asks for in other terminals.
+  receiver           Stays open and saves in this folder, or in <folder>, the clips that snowgate speak asks for in
+                     other terminals.
   setup-cloudflare   Connects a hostname on your Cloudflare domain to this computer. Do this one time.
   update             Replaces this program with the newest release from GitHub.`;
 
@@ -151,8 +152,9 @@ export function parseCliArgs(argv: string[]): CliArgs {
 
   // As for update: ./receiver shares a folder with that name.
   if (first === "receiver") {
-    if (rest.length > 0 || Object.keys(parsed.values).length > 0) throw new Error(`receiver takes no folder and no options. Run it in the folder for the clips.\n\n${USAGE}`);
-    return { kind: "receiver" };
+    if (rest.length > 1) throw new Error(`Give only one folder.\n\n${USAGE}`);
+    if (Object.keys(parsed.values).length > 0) throw new Error(`receiver takes no options.\n\n${USAGE}`);
+    return { kind: "receiver", folder: rest[0] };
   }
 
   // A folder named "update" can still be shared as ./update.
